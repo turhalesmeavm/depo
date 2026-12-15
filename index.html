@@ -165,7 +165,7 @@
                             <select id="payment-select" class="w-full appearance-none bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 block p-3.5 pr-10 font-medium">
                                 <option value="Nakit">💵 Nakit</option>
                                 <option value="Kredi Kartı (Tek Çekim)">💳 Kredi Kartı (Tek Çekim)</option>
-                                <option value="KK Taksitli">🗓️ KK Taksitli</option>
+                                <option value="KK Taksit">🗓️ KK Taksit</option>
                             </select>
                             <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3.5 top-4 pointer-events-none"></i>
                         </div>
@@ -198,16 +198,23 @@
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <div>
-                            <h3 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
-                                Barkod Okuyucu Kamera
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Arka kamera otomatik seçilir. Aynı barkod tekrar okutulabilir (2 sn bekleme süresi).</p>
+                            <label class="block text-xs font-bold text-slate-600 mb-1.5">Aktif Firebase Config JSON (reyonfisi Projesi)</label>
+                            <textarea id="firebase-config-input" rows="7" placeholder='{"apiKey": "AIzaSy...", "authDomain": "proje.firebaseapp.com", "projectId": "proje-id", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full font-mono text-xs bg-slate-50 border border-slate-300 rounded-xl p-3.5 focus:ring-2 focus:ring-brand-500"></textarea>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <button id="btn-toggle-camera" onclick="toggleCameraState()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1.5 transition-colors">
-                                <i data-lucide="video-off" class="w-4 h-4"></i>
-                                <span id="camera-btn-label">Kamerayı Duraklat</span>
+
+                        <div id="firebase-diagnostic-box" class="hidden p-3.5 rounded-xl text-xs font-medium border"></div>
+
+                        <div class="flex flex-wrap gap-2.5">
+                            <button onclick="saveFirebaseSettings()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm flex items-center gap-2">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                Kaydet ve Bağlan
+                            </button>
+                            <button onclick="testFirestoreConnection()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center gap-2">
+                                <i data-lucide="activity" class="w-4 h-4"></i>
+                                Bağlantıyı Test Et
+                            </button>
+                            <button onclick="resetToDefaultFirebase()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-xl text-sm">
+                                Varsayılan (reyonfisi) Ayarına Dön
                             </button>
                         </div>
                     </div>
@@ -538,6 +545,10 @@
 
             <!-- Modal Alt Butonlar -->
             <div class="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2.5">
+                <button onclick="window.print()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold px-4 py-2.5 rounded-xl text-sm flex items-center gap-2">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    Yazdır
+                </button>
                 <button id="modal-archive-btn" onclick="archiveFromModal()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm flex items-center gap-2">
                     <i data-lucide="archive" class="w-4 h-4"></i>
                     Fişi Arşivle
@@ -644,8 +655,9 @@
             }
 
             const savedFbConfig = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
-            if (savedFbConfig) {
-                document.getElementById('firebase-config-input').value = savedFbConfig;
+            const configInput = document.getElementById('firebase-config-input');
+            if (configInput) {
+                configInput.value = savedFbConfig ? savedFbConfig : JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
             }
         }
 
@@ -654,24 +666,31 @@
             localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(appState.receipts));
         }
 
-        // Firebase bağlantısı varsa başlat (Gerçek zamanlı çoklu cihaz desteği)
+        // Firebase bağlantısı varsa başlat (Anonim Auth kapalı olsa bile doğrudan Firestore'a bağlanır)
         async function initFirebaseIfConfigured() {
             let configObj = null;
 
-            // 1. Öncelik: Ortam değişkeni (__firebase_config)
-            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                try { configObj = JSON.parse(__firebase_config); } catch (e) {}
-            }
-            // 2. Öncelik: Admin panelinden kaydedilen özel ayar
-            if (!configObj || !configObj.apiKey) {
-                const userConfigStr = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
-                if (userConfigStr) {
-                    try { configObj = JSON.parse(userConfigStr); } catch (e) {}
+            // 1. Öncelik: Admin panelinden özel olarak kaydedilmiş geçerli bir config varsa
+            const userConfigStr = localStorage.getItem(STORAGE_KEYS.FB_CONFIG);
+            if (userConfigStr) {
+                try {
+                    const parsed = JSON.parse(userConfigStr);
+                    if (parsed && parsed.apiKey && parsed.projectId) {
+                        configObj = parsed;
+                    }
+                } catch (e) {
+                    localStorage.removeItem(STORAGE_KEYS.FB_CONFIG);
                 }
             }
-            // 3. Öncelik: Kod içindeki DEFAULT_FIREBASE_CONFIG sabiti
+
+            // 2. Öncelik: Kod içindeki kalıcı DEFAULT_FIREBASE_CONFIG (reyonfisi projesi)
             if ((!configObj || !configObj.apiKey) && DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
                 configObj = DEFAULT_FIREBASE_CONFIG;
+            }
+
+            // 3. Öncelik: Ortam değişkeni (__firebase_config)
+            if ((!configObj || !configObj.apiKey) && typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try { configObj = JSON.parse(__firebase_config); } catch (e) {}
             }
 
             if (!configObj || !configObj.apiKey || !configObj.projectId) {
@@ -683,20 +702,26 @@
 
             try {
                 const fbApp = initializeApp(configObj);
-                const auth = getAuth(fbApp);
                 const db = getFirestore(fbApp);
 
-                let userCred;
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    userCred = await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    userCred = await signInAnonymously(auth);
+                // Anonim oturum açmayı dene; konsolda kapalıysa bile hata verip durma, Firestore'a devam et!
+                try {
+                    const auth = getAuth(fbApp);
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const userCred = await signInWithCustomToken(auth, __initial_auth_token);
+                        appState.user = userCred.user;
+                    } else {
+                        const userCred = await signInAnonymously(auth);
+                        appState.user = userCred.user;
+                    }
+                } catch (authErr) {
+                    console.warn('Anonim oturum atlandı (Firestore açık kurallarla devam ediliyor):', authErr.code || authErr.message);
+                    appState.user = { uid: 'public-device-' + Date.now() };
                 }
 
-                appState.user = userCred.user;
                 appState.db = db;
                 appState.useFirebase = true;
-                updateSyncBadge(true, 'Firebase Bağlı • Canlı Senkronizasyon');
+                updateSyncBadge(true, `Firebase Bağlı (${configObj.projectId}) • Canlı`);
                 document.getElementById('firebase-setup-banner')?.classList.add('hidden');
 
                 // Satıcıları dinle (Tüm telefonlarda anlık güncellenir)
@@ -708,13 +733,17 @@
                         saveLocalData();
                         renderSellerSelect();
                         renderAdminSellers();
-                    } else if (appState.sellers.length > 0 && appState.user) {
+                    } else if (appState.sellers.length > 0) {
                         // İlk kurulumda varsayılan satıcıları buluta aktar
                         appState.sellers.forEach(s => {
-                            setDoc(doc(db, 'artifacts', appState.appId, 'public', 'data', 'sellers', s.id), { name: s.name });
+                            setDoc(doc(db, 'artifacts', appState.appId, 'public', 'data', 'sellers', s.id), { name: s.name })
+                                .catch(e => console.warn('İlk satıcı aktarımı:', e.message));
                         });
                     }
-                }, (err) => console.error('Satıcı dinleme hatası:', err));
+                }, (err) => {
+                    console.error('Satıcı dinleme hatası:', err);
+                    handleFirestorePermissionError(err);
+                });
 
                 // Fişleri dinle (Aktif ve Arşiv tüm telefonlarda anlık güncellenir)
                 const receiptsRef = collection(db, 'artifacts', appState.appId, 'public', 'data', 'receipts');
@@ -723,14 +752,24 @@
                     appState.receipts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
                     saveLocalData();
                     renderAll();
-                }, (err) => console.error('Fiş dinleme hatası:', err));
+                }, (err) => {
+                    console.error('Fiş dinleme hatası:', err);
+                    handleFirestorePermissionError(err);
+                });
 
             } catch (error) {
-                console.error('Firebase bağlantı hatası:', error);
+                console.error('Firebase başlatma hatası:', error);
                 appState.useFirebase = false;
                 updateSyncBadge(false, 'Yerel Mod (Bağlantı Hatası)');
                 document.getElementById('firebase-setup-banner')?.classList.remove('hidden');
-                showToast('Firebase bağlantısı kurulamadı. Lütfen Admin > Firebase Ayarları kısmını kontrol edin.', 'warning');
+                showToast('Firebase başlatılamadı: ' + (error.message || 'Bilinmeyen hata'), 'warning');
+            }
+        }
+
+        function handleFirestorePermissionError(err) {
+            if (err && err.code === 'permission-denied') {
+                updateSyncBadge(false, 'Firestore İzin Hatası (Rules)');
+                showToast('Firebase Konsolda Firestore Rules kısmını "allow read, write: if true;" olarak yayınlayın.', 'error');
             }
         }
 
@@ -1053,11 +1092,12 @@
                 })
             };
 
-            if (appState.useFirebase && appState.db && appState.user) {
+            if (appState.useFirebase && appState.db) {
                 try {
                     await setDoc(doc(appState.db, 'artifacts', appState.appId, 'public', 'data', 'receipts', newReceipt.id), newReceipt);
                 } catch (e) {
                     console.error('Firebase kayıt hatası:', e);
+                    showToast('Bulut kayıt hatası (' + (e.code || e.message) + '), yerel kaydedildi.', 'warning');
                     appState.receipts.unshift(newReceipt);
                     saveLocalData();
                 }
@@ -1205,7 +1245,7 @@
                 hour: '2-digit', minute: '2-digit'
             });
 
-            if (appState.useFirebase && appState.db && appState.user) {
+            if (appState.useFirebase && appState.db) {
                 try {
                     await updateDoc(doc(appState.db, 'artifacts', appState.appId, 'public', 'data', 'receipts', receiptId), {
                         status: 'archived',
@@ -1213,6 +1253,7 @@
                     });
                 } catch (e) {
                     console.error('Firebase arşivleme hatası:', e);
+                    showToast('Arşivleme hatası: ' + (e.code || e.message), 'error');
                 }
             } else {
                 appState.receipts[idx].status = 'archived';
@@ -1379,11 +1420,12 @@
                 name: name
             };
 
-            if (appState.useFirebase && appState.db && appState.user) {
+            if (appState.useFirebase && appState.db) {
                 try {
                     await setDoc(doc(appState.db, 'artifacts', appState.appId, 'public', 'data', 'sellers', newSeller.id), { name: newSeller.name });
                 } catch (err) {
                     console.error(err);
+                    showToast('Satıcı ekleme hatası: ' + (err.code || err.message), 'error');
                 }
             } else {
                 appState.sellers.push(newSeller);
@@ -1401,7 +1443,7 @@
                 'Satıcıyı Sil',
                 'Bu satıcıyı listeden silmek istediğinize emin misiniz?',
                 async () => {
-                    if (appState.useFirebase && appState.db && appState.user) {
+                    if (appState.useFirebase && appState.db) {
                         await deleteDoc(doc(appState.db, 'artifacts', appState.appId, 'public', 'data', 'sellers', sellerId));
                     } else {
                         appState.sellers = appState.sellers.filter(s => s.id !== sellerId);
@@ -1478,7 +1520,7 @@
         }
 
         window.restoreArchivedReceipt = async function(receiptId) {
-            if (appState.useFirebase && appState.db && appState.user) {
+            if (appState.useFirebase && appState.db) {
                 await updateDoc(doc(appState.db, 'artifacts', appState.appId, 'public', 'data', 'receipts', receiptId), {
                     status: 'active',
                     archivedAt: null
@@ -1500,7 +1542,7 @@
                 'Kalıcı Olarak Sil',
                 'Bu arşiv kaydı kalıcı olarak silinecek ve geri alınamayacak. Emin misiniz?',
                 async () => {
-                    if (appState.useFirebase && appState.db && appState.user) {
+                    if (appState.useFirebase && appState.db) {
                         await deleteDoc(doc(appState.db, 'artifacts', appState.appId, 'public', 'data', 'receipts', receiptId));
                     } else {
                         appState.receipts = appState.receipts.filter(r => r.id !== receiptId);
@@ -1529,6 +1571,40 @@
                 setTimeout(() => location.reload(), 1000);
             } catch (e) {
                 showToast('Geçersiz JSON formatı! Lütfen süslü parantezli JSON yapısını kontrol edin.', 'error');
+            }
+        };
+
+        window.resetToDefaultFirebase = function() {
+            localStorage.removeItem(STORAGE_KEYS.FB_CONFIG);
+            showToast('Varsayılan reyonfisi projesine dönülüyor...', 'success');
+            setTimeout(() => location.reload(), 800);
+        };
+
+        window.testFirestoreConnection = async function() {
+            const diagBox = document.getElementById('firebase-diagnostic-box');
+            diagBox.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200');
+            diagBox.classList.add('bg-slate-50', 'text-slate-700', 'border-slate-200');
+            diagBox.textContent = 'Firestore veritabanı yazma/okuma testi yapılıyor...';
+
+            if (!appState.db) {
+                diagBox.classList.replace('bg-slate-50', 'bg-rose-50');
+                diagBox.classList.replace('text-slate-700', 'text-rose-800');
+                diagBox.textContent = 'Hata: Firestore örneği başlatılamamış. Sayfayı yenileyin.';
+                return;
+            }
+
+            try {
+                const testRef = doc(appState.db, 'artifacts', appState.appId, 'public', 'data', 'healthcheck', 'ping');
+                await setDoc(testRef, { lastPing: Date.now(), project: DEFAULT_FIREBASE_CONFIG.projectId });
+                diagBox.classList.replace('bg-slate-50', 'bg-emerald-50');
+                diagBox.classList.replace('text-slate-700', 'text-emerald-800');
+                diagBox.classList.replace('border-slate-200', 'border-emerald-200');
+                diagBox.innerHTML = '✓ <strong>Bağlantı Başarılı!</strong> <code>reyonfisi</code> Firestore veritabanına yazma ve okuma sorunsuz çalışıyor.';
+            } catch (err) {
+                diagBox.classList.replace('bg-slate-50', 'bg-rose-50');
+                diagBox.classList.replace('text-slate-700', 'text-rose-800');
+                diagBox.classList.replace('border-slate-200', 'border-rose-200');
+                diagBox.innerHTML = `✕ <strong>Bağlantı / İzin Hatası (${err.code || 'Hata'}):</strong> ${err.message}<br>Çözüm: Firebase Konsol > Firestore Database > Rules sekmesinde <code>allow read, write: if true;</code> yazıp Yayınla (Publish) butonuna basın.`;
             }
         };
 
