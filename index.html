@@ -272,7 +272,7 @@
                 { fps: 10, qrbox: { width: 250, height: 150 } },
                 (decodedText) => {
                     const now = Date.now();
-                    if (decodedText === lastScannedCode && (now - lastScannedTime) < 1200) return;
+                    if (decodedText === lastScannedCode && (now - lastScannedTime) < 3000) return;
                     lastScannedCode = decodedText;
                     lastScannedTime = now;
                     addBarcodeItem(decodedText);
