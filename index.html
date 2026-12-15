@@ -33,12 +33,15 @@
         <!-- 1. SEKME: KULLANICI / FİŞ OLUŞTUR -->
         <section id="tab-user" class="space-y-4">
             <div id="seller-select-card" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-                <h2 class="text-lg font-bold mb-3 text-slate-800">1. Satıcı & Fiyat Tipi Seçimi</h2>
+                <h2 class="text-lg font-bold mb-3 text-slate-800">1. Satıcı, Müşteri & Fiyat Tipi</h2>
 
-                <label class="block text-sm text-slate-600 mb-1">Adınızı Seçin:</label>
+                <label class="block text-sm text-slate-600 mb-1">Satıcı Adı Seçin:</label>
                 <select id="seller-dropdown" class="w-full p-3 border border-slate-300 rounded-xl bg-slate-50 text-base focus:ring-2 focus:ring-indigo-500 outline-none mb-4">
                     <option value="">-- Satıcı Seçiniz --</option>
                 </select>
+
+                <label class="block text-sm text-slate-600 mb-1">Müşteri Adı:</label>
+                <input type="text" id="customer-name-input" placeholder="Müşteri adı soyadı giriniz..." class="w-full p-3 border border-slate-300 rounded-xl bg-slate-50 text-base focus:ring-2 focus:ring-indigo-500 outline-none mb-4">
 
                 <label class="block text-sm text-slate-600 mb-1.5">Fiyat Tipi Seçin:</label>
                 <div class="grid grid-cols-3 gap-2 mb-4" id="price-type-options">
@@ -71,6 +74,22 @@
             <!-- Aktif Tarama Ekranı -->
             <div id="scanner-section" class="hidden space-y-4">
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-                    <div class="flex justify-between items-center mb-3">
+                    <div class="flex justify-between items-start gap-2 mb-3">
                         <div>
-                            <span class="text-xs text
+                            <span class="text-xs text-slate-500 block">Satıcı / Müşteri / Fiyat Tipi</span>
+                            <div class="flex items-center flex-wrap gap-1.5 mt-0.5">
+                                <span id="current-seller-badge" class="font-bold text-indigo-700 text-lg"></span>
+                                <span id="current-customer-badge" class="hidden text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full font-semibold"></span>
+                                <span id="current-price-badge" class="text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 rounded-full font-semibold"></span>
+                            </div>
+                        </div>
+                        <button onclick="cancelReceipt()" class="text-xs text-red-600 bg-red-50 px-3 py-1.5 rounded-lg font-medium shrink-0">İptal Et</button>
+                    </div>
+
+                    <!-- Kamera Alanı -->
+                    <div id="reader" class="w-full overflow-hidden rounded-xl bg-black mb-3"></div>
+                    <div id="camera-error" class="hidden text-xs text-red-600 bg-red-50 p-2.5 rounded-lg mb-3"></div>
+
+                    <!-- Manuel Barkod Girişi -->
+                    <form onsubmit="addManualBarcode(event)" class="flex gap-2">
+                        <input type="text" id="manual-barcode" placeholder="Manuel barkod yazın..." class="flex-1 p-2.5 border border-slate-
