@@ -3,1484 +3,522 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Reyon Fişi Sistemi - Barkod & Stok Takip</title>
-    <!-- Tailwind CSS -->
+    <title>Reyon Fişi & Ortak Barkod Sistemi</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- HTML5-QRCode Library (Kamera ile Barkod/QR Okuma) -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f3f4f6;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        /* Kamera Okuyucu Alanı Düzenlemeleri */
-        #reader {
-            width: 100%;
-            border-radius: 1rem;
-            overflow: hidden;
-            background: #0f172a;
-        }
-        #reader video {
-            object-fit: cover !important;
-            border-radius: 1rem;
-        }
-        #reader__dashboard_section_csr span,
-        #reader__dashboard_section_swaplink {
-            display: none !important;
-        }
-
-        /* Lazer Tarama Animasyonu */
-        @keyframes scanLine {
-            0% { top: 15%; opacity: 0.4; }
-            50% { top: 82%; opacity: 1; }
-            100% { top: 15%; opacity: 0.4; }
-        }
-        .laser-line {
-            position: absolute;
-            left: 10%;
-            right: 10%;
-            height: 3px;
-            background: linear-gradient(90deg, transparent, #ef4444, #f87171, #ef4444, transparent);
-            box-shadow: 0 0 12px 2px rgba(239, 68, 68, 0.85);
-            animation: scanLine 2s infinite ease-in-out;
-            pointer-events: none;
-            z-index: 20;
-        }
-
-        /* Özel Kaydırma Çubuğu */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-
-        /* Yeni Eklenen Satır Vurgusu */
-        @keyframes flashRow {
-            0% { background-color: #dcfce7; }
-            100% { background-color: transparent; }
-        }
-        .row-flash {
-            animation: flashRow 1.2s ease-out;
-        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        #reader video { border-radius: 0.75rem; object-fit: cover; }
     </style>
 </head>
-<body class="text-slate-800 min-h-screen flex flex-col pb-20 sm:pb-6">
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
 
-    <!-- Üst Başlık (Header) -->
-    <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
-        <div class="max-w-4xl mx-auto px-4 py-3.5 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-inner">
-                    <i class="fa-solid fa-barcode text-xl text-white"></i>
-                </div>
-                <div>
-                    <h1 class="font-bold text-lg leading-tight tracking-tight">Reyon Fişi</h1>
-                    <p class="text-xs text-slate-400 flex items-center gap-1.5">
-                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
-                        <span id="sync-status">Bağlanıyor...</span>
-                    </p>
-                </div>
+    <!-- Üst Menü -->
+    <nav class="bg-indigo-700 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-3xl mx-auto px-3 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <span class="font-bold text-lg tracking-tight">📦 Reyon Fişi</span>
+                <span id="db-status" class="text-[10px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-semibold">Bağlanıyor...</span>
             </div>
-
-            <!-- Masaüstü Üst Sekmeler -->
-            <nav class="hidden sm:flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl">
-                <button onclick="switchTab('create')" id="nav-desk-create" class="nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-indigo-600 text-white shadow">
-                    <i class="fa-solid fa-qrcode mr-1.5"></i>Fiş Oluştur
-                </button>
-                <button onclick="switchTab('active')" id="nav-desk-active" class="nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-300 hover:text-white">
-                    <i class="fa-solid fa-list-check mr-1.5"></i>Aktif Fişler
-                    <span id="badge-desk-active" class="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-slate-700 text-indigo-300">0</span>
-                </button>
-                <button onclick="switchTab('admin')" id="nav-desk-admin" class="nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-300 hover:text-white">
-                    <i class="fa-solid fa-shield-halved mr-1.5"></i>Admin
-                </button>
-            </nav>
+            <div class="flex gap-1.5 text-sm font-medium">
+                <button onclick="switchTab('user')" id="nav-user" class="px-3 py-1.5 rounded-lg bg-white text-indigo-700 shadow-sm transition">Fiş Oluştur</button>
+                <button onclick="switchTab('active')" id="nav-active" class="px-3 py-1.5 rounded-lg hover:bg-indigo-600 transition">Aktif (<span id="active-count">0</span>)</button>
+                <button onclick="switchTab('admin')" id="nav-admin" class="px-3 py-1.5 rounded-lg hover:bg-indigo-600 transition">Admin</button>
+            </div>
         </div>
-    </header>
+    </nav>
 
-    <!-- Bildirim (Toast) Alanı -->
-    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+    <main class="max-w-3xl mx-auto p-4 mt-2">
 
-    <!-- Ana İçerik Alanı -->
-    <main class="flex-1 max-w-4xl w-full mx-auto px-4 pt-5">
-
-        <!-- ========================================================= -->
-        <!-- 1. SEKME: KULLANICI / SATICI REYON FİŞİ OLUŞTURMA EKRANI   -->
-        <!-- ========================================================= -->
-        <section id="tab-create" class="space-y-4">
-            <!-- Satıcı Seçim Kartı -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-                <div class="flex items-center justify-between mb-3">
-                    <label for="seller-select" class="block text-sm font-bold text-slate-700">
-                        <i class="fa-solid fa-user-tag text-indigo-600 mr-1.5"></i>Satıcı Seçimi
-                    </label>
-                    <span class="text-xs text-slate-400">Adım 1 / 2</span>
-                </div>
-
-                <div class="relative">
-                    <select id="seller-select" onchange="handleSellerChange()" class="w-full appearance-none bg-slate-50 border-2 border-slate-200 text-slate-800 text-base font-semibold rounded-xl px-4 py-3.5 pr-10 focus:outline-none focus:border-indigo-600 focus:bg-white transition-colors">
-                        <option value="">-- Lütfen İsminizi Seçin --</option>
-                    </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-500">
-                        <i class="fa-solid fa-chevron-down"></i>
-                    </div>
-                </div>
-
-                <!-- Satıcı Listesi Boşsa Uyarı -->
-                <div id="no-sellers-hint" class="hidden mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-center justify-between gap-2">
-                    <span><i class="fa-solid fa-circle-info mr-1"></i>Henüz satıcı tanımlanmamış. Admin panelinden satıcı ekleyebilirsiniz.</span>
-                    <button onclick="switchTab('admin')" class="shrink-0 font-bold underline text-amber-900">Admin'e Git</button>
-                </div>
-
-                <!-- Reyon Fişi Oluştur / Başlat Butonu -->
-                <div id="start-receipt-wrapper" class="mt-4">
-                    <button onclick="startReceiptSession()" id="btn-start-receipt" class="w-full py-4 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2.5">
-                        <i class="fa-solid fa-camera text-xl"></i>
-                        <span>Reyon Fişi Oluştur (Kamerayı Aç)</span>
-                    </button>
-                </div>
+        <!-- 1. SEKME: KULLANICI / FİŞ OLUŞTUR -->
+        <section id="tab-user" class="space-y-4">
+            <div id="seller-select-card" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <h2 class="text-lg font-bold mb-3 text-slate-800">1. Satıcı Seçimi</h2>
+                <label class="block text-sm text-slate-600 mb-1">Adınızı Seçin:</label>
+                <select id="seller-dropdown" class="w-full p-3 border border-slate-300 rounded-xl bg-slate-50 text-base focus:ring-2 focus:ring-indigo-500 outline-none mb-4">
+                    <option value="">-- Satıcı Seçiniz --</option>
+                </select>
+                <button onclick="startReceipt()" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold py-3.5 rounded-xl shadow transition text-base">
+                    📷 Reyon Fişi Oluştur
+                </button>
+                <p id="no-seller-warning" class="hidden text-xs text-amber-600 mt-2">Henüz satıcı eklenmemiş. Admin panelinden satıcı ekleyebilirsiniz.</p>
             </div>
 
-            <!-- Aktif Okuma ve Barkod Listesi Alanı (Fiş Başlatılınca Görünür) -->
-            <div id="scanner-workspace" class="hidden space-y-4">
-                
-                <!-- Kamera Kartı -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-2">
-                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                <i class="fa-solid fa-user mr-1.5"></i><span id="active-seller-badge">-</span>
-                            </span>
-                            <span id="camera-live-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>Kamera Açık
-                            </span>
+            <!-- Aktif Tarama Ekranı -->
+            <div id="scanner-section" class="hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-3">
+                        <div>
+                            <span class="text-xs text-slate-500 block">Seçili Satıcı</span>
+                            <span id="current-seller-badge" class="font-bold text-indigo-700 text-lg"></span>
                         </div>
-
-                        <div class="flex items-center gap-2">
-                            <!-- Ses Aç/Kapat -->
-                            <button onclick="toggleSound()" id="btn-sound" title="Okuma Sesi" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center hover:bg-slate-200 transition">
-                                <i class="fa-solid fa-volume-high"></i>
-                            </button>
-                            <!-- Kamera Durdur/Başlat -->
-                            <button onclick="toggleCamera()" id="btn-toggle-cam" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition flex items-center gap-1.5">
-                                <i class="fa-solid fa-video-slash"></i><span>Kamerayı Durdur</span>
-                            </button>
-                        </div>
+                        <button onclick="cancelReceipt()" class="text-xs text-red-600 bg-red-50 px-3 py-1.5 rounded-lg font-medium">İptal Et</button>
                     </div>
 
-                    <!-- Kamera Görüntü Alanı -->
-                    <div id="camera-container" class="relative rounded-2xl overflow-hidden bg-slate-900 min-h-[240px] flex items-center justify-center">
-                        <div id="reader" class="w-full"></div>
-                        <div id="laser-overlay" class="laser-line"></div>
-                        
-                        <!-- Kamera Kapalı veya Hata Durumu -->
-                        <div id="camera-placeholder" class="hidden text-center p-6 text-slate-300">
-                            <i class="fa-solid fa-camera-slash text-3xl mb-2 text-slate-400"></i>
-                            <p id="camera-status-msg" class="text-sm font-medium">Kamera duraklatıldı veya erişim izni bekleniyor.</p>
-                            <button onclick="startCamera()" class="mt-3 px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl shadow">
-                                <i class="fa-solid fa-rotate-right mr-1"></i>Kamerayı Tekrar Başlat
-                            </button>
-                        </div>
-                    </div>
+                    <!-- Kamera Alanı -->
+                    <div id="reader" class="w-full overflow-hidden rounded-xl bg-black mb-3"></div>
+                    <div id="camera-error" class="hidden text-xs text-red-600 bg-red-50 p-2.5 rounded-lg mb-3"></div>
 
-                    <!-- Manuel Barkod Girişi (Kamera kullanamayanlar veya hızlı test için) -->
-                    <form onsubmit="handleManualBarcode(event)" class="mt-3 flex gap-2">
-                        <div class="relative flex-1">
-                            <input type="text" id="manual-barcode-input" placeholder="Manuel barkod yazın veya okutun..." class="w-full bg-slate-50 border border-slate-300 rounded-xl pl-3.5 pr-3 py-3 text-sm font-medium focus:outline-none focus:border-indigo-600 focus:bg-white">
-                        </div>
-                        <button type="submit" class="px-4 py-3 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-sm font-bold rounded-xl transition flex items-center gap-1.5 shrink-0">
-                            <i class="fa-solid fa-plus"></i>
-                            <span>Ekle</span>
-                        </button>
+                    <!-- Manuel Barkod Girişi -->
+                    <form onsubmit="addManualBarcode(event)" class="flex gap-2">
+                        <input type="text" id="manual-barcode" placeholder="Manuel barkod yazın..." class="flex-1 p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-indigo-500">
+                        <button type="submit" class="bg-slate-800 text-white px-4 py-2.5 rounded-xl text-sm font-medium">Ekle</button>
                     </form>
                 </div>
 
                 <!-- Okutulan Barkodlar Tablosu -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                        <div>
-                            <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
-                                <i class="fa-solid fa-list-ol text-indigo-600"></i>
-                                Okutulan Barkodlar
-                            </h2>
-                            <p class="text-xs text-slate-500">Aynı barkod okutulsa dahi alt alta ayrı satır olarak eklenir.</p>
-                        </div>
-                        <div class="text-right">
-                            <span class="inline-flex items-center justify-center px-3 py-1 rounded-xl bg-indigo-600 text-white font-extrabold text-sm">
-                                <span id="scanned-count">0</span>&nbsp;Adet
-                            </span>
-                        </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-slate-800">Okutulan Barkodlar (<span id="scan-count">0</span>)</h3>
+                        <button id="save-receipt-btn" onclick="saveReceipt()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-sm">
+                            ✓ Fişi Gönder
+                        </button>
                     </div>
-
-                    <!-- Tablo İçeriği -->
-                    <div class="overflow-x-auto max-h-[360px] overflow-y-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold sticky top-0 z-10">
+                    <div class="overflow-x-auto max-h-80 overflow-y-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-slate-100 text-slate-600 sticky top-0">
                                 <tr>
-                                    <th class="py-3 px-3 w-12 text-center">#</th>
-                                    <th class="py-3 px-3">Barkod No</th>
-                                    <th class="py-3 px-3">Satıcı</th>
-                                    <th class="py-3 px-2 w-12 text-center">Sil</th>
+                                    <th class="p-2.5 border-b">#</th>
+                                    <th class="p-2.5 border-b">Barkod</th>
+                                    <th class="p-2.5 border-b">Satıcı</th>
+                                    <th class="p-2.5 border-b text-right">Sil</th>
                                 </tr>
                             </thead>
-                            <tbody id="scanned-table-body" class="divide-y divide-slate-100 text-sm">
-                                <!-- Dinamik Satırlar -->
-                            </tbody>
+                            <tbody id="scanned-list-body" class="divide-y divide-slate-100"></tbody>
                         </table>
-
-                        <!-- Boş Liste Durumu -->
-                        <div id="empty-scan-state" class="py-10 px-4 text-center text-slate-400">
-                            <i class="fa-solid fa-barcode text-4xl mb-2 opacity-40"></i>
-                            <p class="text-sm font-medium text-slate-500">Henüz barkod okutulmadı.</p>
-                            <p class="text-xs mt-1">Kamerayı ürün barkoduna doğrultun veya yukarıdan manuel girin.</p>
-                        </div>
-                    </div>
-
-                    <!-- Fişi Kaydet / İptal Et Alt Butonları -->
-                    <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row gap-2.5">
-                        <button onclick="saveCurrentReceipt()" id="btn-save-receipt" class="flex-1 py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-base shadow-md shadow-emerald-100 transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-check-circle text-lg"></i>
-                            <span>Reyon Fişini Kaydet ve Bitir</span>
-                        </button>
-                        <button onclick="askResetReceipt()" class="py-3.5 px-4 rounded-xl bg-white border border-slate-300 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 font-semibold text-sm transition flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-xmark"></i>
-                            <span>İptal / Temizle</span>
-                        </button>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- 2. SEKME: AKTİF FİŞLER (OLUŞTURULAN LİSTELER) SAYFASI     -->
-        <!-- ========================================================= -->
-        <section id="tab-active" class="hidden space-y-4">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
-                        <i class="fa-solid fa-receipt text-indigo-600"></i>
-                        Oluşturulan Reyon Fişleri
-                    </h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Fiş içeriklerini görüntüleyebilir veya tamamlanan fişleri arşive gönderebilirsiniz.</p>
-                </div>
-                <div class="relative sm:w-64">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                    <input type="text" id="search-active" oninput="renderActiveReceipts()" placeholder="Satıcı veya barkod ara..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-600">
-                </div>
-            </div>
-
-            <!-- Aktif Fişler Listesi -->
-            <div id="active-receipts-list" class="space-y-3">
-                <!-- Kartlar JS ile doldurulacak -->
-            </div>
-
-            <!-- Aktif Fiş Yoksa -->
-            <div id="empty-active-state" class="hidden bg-white rounded-2xl border border-slate-200 p-12 text-center">
-                <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
-                    <i class="fa-solid fa-folder-open"></i>
-                </div>
-                <h3 class="font-bold text-slate-700 text-base">Aktif Reyon Fişi Bulunmuyor</h3>
-                <p class="text-xs text-slate-500 mt-1 max-w-xs mx-auto">Yeni bir reyon fişi oluşturmak için "Fiş Oluştur" sekmesine geçebilirsiniz.</p>
-                <button onclick="switchTab('create')" class="mt-4 px-5 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-xl shadow hover:bg-indigo-700 transition">
-                    <i class="fa-solid fa-plus mr-1.5"></i>Yeni Fiş Oluştur
-                </button>
-            </div>
+        <!-- 2. SEKME: AKTİF FİŞLER -->
+        <section id="tab-active" class="hidden space-y-3">
+            <h2 class="text-lg font-bold text-slate-800 px-1">Oluşturulan Reyon Fişleri</h2>
+            <div id="active-receipts-list" class="space-y-2.5"></div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- 3. SEKME: ADMIN PANELİ (SATICI YÖNETİMİ & ARŞİV)          -->
-        <!-- ========================================================= -->
+        <!-- 3. SEKME: ADMİN PANELİ -->
         <section id="tab-admin" class="hidden space-y-4">
-            
             <!-- Admin Giriş Ekranı -->
-            <div id="admin-login-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 max-w-md mx-auto mt-4">
-                <div class="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center mx-auto mb-4 text-2xl shadow">
-                    <i class="fa-solid fa-lock"></i>
-                </div>
-                <h2 class="text-xl font-extrabold text-center text-slate-800">Admin Paneli Girişi</h2>
-                <p class="text-xs text-center text-slate-500 mt-1 mb-5">Satıcı listesini yönetmek ve arşivlenen fişleri görmek için şifre girin.</p>
-                
-                <form onsubmit="handleAdminLogin(event)" class="space-y-3">
-                    <div>
-                        <input type="password" id="admin-password-input" inputmode="numeric" placeholder="Admin Şifresi" class="w-full text-center tracking-widest text-lg font-bold bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-600">
-                    </div>
-                    <button type="submit" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow transition">
-                        Giriş Yap
-                    </button>
+            <div id="admin-login-box" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 max-w-md mx-auto mt-6">
+                <h2 class="text-lg font-bold mb-1">Admin Girişi</h2>
+                <p class="text-xs text-slate-500 mb-4">Varsayılan şifre: <strong>1234</strong></p>
+                <form onsubmit="loginAdmin(event)" class="space-y-3">
+                    <input type="password" id="admin-password" placeholder="Şifre giriniz" class="w-full p-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold">Giriş Yap</button>
                 </form>
-
-                <div class="mt-4 p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-center">
-                    <p class="text-xs text-indigo-800 font-medium">
-                        <i class="fa-solid fa-key mr-1"></i>Varsayılan Test Şifresi: <strong class="font-extrabold">1234</strong>
-                    </p>
-                </div>
             </div>
 
-            <!-- Admin İçerik Alanı (Giriş Yapılınca Görünür) -->
+            <!-- Admin İçerik Alanı -->
             <div id="admin-dashboard" class="hidden space-y-5">
-                
-                <!-- Admin Üst Bilgi ve Çıkış -->
-                <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                            <i class="fa-solid fa-user-shield text-lg"></i>
-                        </div>
-                        <div>
-                            <h2 class="font-bold text-base">Yönetici Kontrol Paneli</h2>
-                            <p class="text-xs text-slate-400">Satıcıları ve arşivlenen fişleri yönetin</p>
-                        </div>
-                    </div>
-                    <button onclick="logoutAdmin()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-xs font-bold transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-right-from-bracket"></i>
-                        <span>Çıkış</span>
-                    </button>
+                <div class="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <span class="font-bold text-indigo-700">Yönetim Paneli (Bulut Senkronize)</span>
+                    <button onclick="logoutAdmin()" class="text-xs bg-slate-200 px-3 py-1.5 rounded-lg font-medium">Çıkış Yap</button>
                 </div>
 
-                <!-- Alt Sekmeler: Satıcı Yönetimi / Arşivlenen Fişler -->
-                <div class="grid grid-cols-2 gap-2 bg-slate-200/80 p-1.5 rounded-2xl">
-                    <button onclick="switchAdminSubTab('sellers')" id="subtab-btn-sellers" class="py-2.5 px-4 rounded-xl text-sm font-bold bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-users text-indigo-600"></i>
-                        <span>Satıcı Listesi</span>
-                    </button>
-                    <button onclick="switchAdminSubTab('archive')" id="subtab-btn-archive" class="py-2.5 px-4 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-box-archive text-amber-600"></i>
-                        <span>Arşiv (<span id="badge-archive-count">0</span>)</span>
-                    </button>
-                </div>
-
-                <!-- ADMIN ALT BÖLÜM 1: SATICI YÖNETİMİ -->
-                <div id="admin-section-sellers" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-                    <div>
-                        <h3 class="font-bold text-slate-800 text-base">Satıcı Ekle</h3>
-                        <p class="text-xs text-slate-500">Eklediğiniz satıcılar kullanıcı ekranındaki açılır menüde anında görünür.</p>
-                    </div>
-
-                    <form onsubmit="addNewSeller(event)" class="flex gap-2">
-                        <input type="text" id="new-seller-name" placeholder="Satıcı Adı Soyadı (Örn: Ahmet Yılmaz)" required class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:border-indigo-600 focus:bg-white">
-                        <button type="submit" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow transition flex items-center gap-1.5 shrink-0">
-                            <i class="fa-solid fa-user-plus"></i>
-                            <span>Ekle</span>
-                        </button>
+                <!-- Satıcı Yönetimi -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-base mb-3">Satıcı Listesi Yönetimi</h3>
+                    <form onsubmit="addSeller(event)" class="flex gap-2 mb-4">
+                        <input type="text" id="new-seller-name" placeholder="Yeni satıcı adı soyadı..." class="flex-1 p-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:border-indigo-500" required>
+                        <button type="submit" class="bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold">+ Ekle</button>
                     </form>
-
-                    <div class="border-t border-slate-100 pt-4">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Kayıtlı Satıcılar (<span id="seller-total-count">0</span>)</h4>
-                        <div id="admin-sellers-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <!-- Satıcı kartları -->
-                        </div>
-                    </div>
+                    <div id="admin-seller-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden"></div>
                 </div>
 
-                <!-- ADMIN ALT BÖLÜM 2: ARŞİVLENEN FİŞLER -->
-                <div id="admin-section-archive" class="hidden space-y-3">
-                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                            <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
-                                <i class="fa-solid fa-box-archive text-amber-600"></i>
-                                Arşivlenen Reyon Fişleri
-                            </h3>
-                            <p class="text-xs text-slate-500">Aktif listeden arşivlenen tüm fişler burada saklanır.</p>
-                        </div>
-                        <div class="relative sm:w-60">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                            <input type="text" id="search-archive" oninput="renderArchivedReceipts()" placeholder="Arşivde ara..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-indigo-600">
-                        </div>
-                    </div>
-
-                    <div id="archived-receipts-list" class="space-y-3">
-                        <!-- Arşiv kartları -->
-                    </div>
-
-                    <div id="empty-archive-state" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center">
-                        <i class="fa-solid fa-box-open text-4xl text-slate-300 mb-2"></i>
-                        <p class="font-bold text-slate-600 text-sm">Arşivde Henüz Fiş Yok</p>
-                        <p class="text-xs text-slate-400 mt-1">Aktif fişler sayfasından "Arşivle" butonuna basılan fişler buraya düşer.</p>
-                    </div>
+                <!-- Arşivlenen Fişler -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-base mb-3">Arşivlenen Fişler (<span id="archived-count">0</span>)</h3>
+                    <div id="archived-receipts-list" class="space-y-2.5"></div>
                 </div>
-
             </div>
         </section>
 
     </main>
 
-    <!-- Mobil Alt Navigasyon Çubuğu -->
-    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 px-2 py-1.5 flex justify-around items-center shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
-        <button onclick="switchTab('create')" id="nav-mob-create" class="flex-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-indigo-600 font-bold text-xs">
-            <i class="fa-solid fa-qrcode text-lg"></i>
-            <span>Fiş Oluştur</span>
-        </button>
-        <button onclick="switchTab('active')" id="nav-mob-active" class="flex-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold text-xs relative">
-            <div class="relative">
-                <i class="fa-solid fa-list-check text-lg"></i>
-                <span id="badge-mob-active" class="absolute -top-1.5 -right-3 px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-indigo-600 text-white">0</span>
-            </div>
-            <span>Aktif Fişler</span>
-        </button>
-        <button onclick="switchTab('admin')" id="nav-mob-admin" class="flex-1 py-2 rounded-xl flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold text-xs">
-            <i class="fa-solid fa-shield-halved text-lg"></i>
-            <span>Admin</span>
-        </button>
-    </nav>
-
-    <!-- ========================================================= -->
-    <!-- MODAL 1: REYON FİŞİ DETAY ("GÖSTER") MODALI               -->
-    <!-- ========================================================= -->
-    <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-[fadeIn_0.2s_ease-out]">
-            
-            <!-- Modal Başlık -->
-            <div class="p-5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+    <!-- Fiş Detay Modalı -->
+    <div id="receipt-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="p-4 bg-slate-50 border-b flex justify-between items-center">
                 <div>
-                    <div class="flex items-center gap-2">
-                        <span id="modal-status-badge" class="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-emerald-500/20 text-emerald-300">Aktif Fiş</span>
-                        <span id="modal-receipt-date" class="text-xs text-slate-400">-</span>
-                    </div>
-                    <h3 class="text-lg font-extrabold mt-1 flex items-center gap-2">
-                        <i class="fa-solid fa-user-tag text-indigo-400"></i>
-                        <span id="modal-seller-name">Satıcı Adı</span>
-                    </h3>
+                    <h3 id="modal-seller-title" class="font-bold text-lg text-slate-800"></h3>
+                    <p id="modal-date-subtitle" class="text-xs text-slate-500"></p>
                 </div>
-                <button onclick="closeDetailModal()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
+                <button onclick="closeModal()" class="text-slate-500 hover:text-slate-800 text-2xl leading-none px-2">&times;</button>
             </div>
-
-            <!-- Özet Bilgi & Dışa Aktarma Butonları -->
-            <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <span class="text-xs font-bold text-slate-600">
-                    Toplam Okutulan: <strong id="modal-total-items" class="text-indigo-600 text-sm">0</strong> Barkod
-                </span>
-                <div class="flex items-center gap-2">
-                    <button onclick="copyModalBarcodes()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center gap-1.5">
-                        <i class="fa-regular fa-copy"></i><span>Kopyala</span>
-                    </button>
-                    <button onclick="downloadModalCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-file-excel"></i><span>Excel / CSV</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Barkod Tablosu -->
-            <div class="overflow-y-auto flex-1 p-0">
-                <table class="w-full text-left border-collapse">
-                    <thead class="bg-slate-100 text-slate-600 text-xs uppercase font-bold sticky top-0">
+            <div class="p-4 overflow-y-auto flex-1">
+                <table class="w-full text-left border-collapse text-sm border border-slate-200">
+                    <thead class="bg-slate-100">
                         <tr>
-                            <th class="py-3 px-4 w-14 text-center">Sıra</th>
-                            <th class="py-3 px-4">Barkod Numarası</th>
-                            <th class="py-3 px-4">Satıcı</th>
+                            <th class="p-2 border-b">#</th>
+                            <th class="p-2 border-b">Barkod</th>
+                            <th class="p-2 border-b">Satıcı Adı</th>
                         </tr>
                     </thead>
-                    <tbody id="modal-barcodes-body" class="divide-y divide-slate-100 text-sm">
-                        <!-- Satırlar -->
-                    </tbody>
+                    <tbody id="modal-table-body" class="divide-y divide-slate-100"></tbody>
                 </table>
             </div>
-
-            <!-- Modal Alt Kapat Butonu -->
-            <div class="p-4 bg-slate-50 border-t border-slate-200 shrink-0">
-                <button onclick="closeDetailModal()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition">
-                    Kapat
-                </button>
+            <div class="p-3 bg-slate-50 border-t flex gap-2 justify-end">
+                <button onclick="exportModalCSV()" class="bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-medium">Excel (CSV) İndir</button>
+                <button onclick="closeModal()" class="bg-slate-200 text-slate-800 px-4 py-2 rounded-xl text-sm font-medium">Kapat</button>
             </div>
         </div>
     </div>
 
-    <!-- ========================================================= -->
-    <!-- MODAL 2: ÖZEL ONAY (CONFIRM) MODALI (alert/confirm yerine) -->
-    <!-- ========================================================= -->
-    <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 text-center space-y-4">
-            <div id="confirm-icon-wrap" class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-            <div>
-                <h3 id="confirm-title" class="text-lg font-extrabold text-slate-800">Emin misiniz?</h3>
-                <p id="confirm-message" class="text-xs text-slate-500 mt-1">Bu işlemi onaylıyor musunuz?</p>
-            </div>
-            <div class="flex gap-2.5 pt-2">
-                <button onclick="closeConfirmModal()" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
-                    Vazgeç
-                </button>
-                <button id="confirm-yes-btn" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
-                    Onayla
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ========================================================= -->
-    <!-- JAVASCRIPT & FIREBASE FIRESTORE ENTEGRASYONU              -->
-    <!-- ========================================================= -->
+    <!-- Firebase SDK ve Uygulama Mantığı -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import {
+            getFirestore, collection, addDoc, doc, updateDoc, deleteDoc,
+            onSnapshot, query, orderBy, serverTimestamp
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-        // --- UYGULAMA DURUMU (STATE) ---
-        const state = {
-            sellers: [],          // { id, name, createdAt }
-            receipts: [],         // { id, sellerName, items: [{barcode, sellerName, time}], status: 'active'|'archived', createdAt, archivedAt }
-            currentSeller: '',
-            currentItems: [],     // Aktif oluşturulan fişteki barkodlar
-            isAdminLoggedIn: false,
-            soundEnabled: true,
-            cameraRunning: false,
-            html5QrCode: null,
-            lastScannedCode: '',
-            lastScannedTime: 0,
-            modalReceipt: null,
-            useCloud: false,
-            db: null,
-            appId: typeof __app_id !== 'undefined' ? __app_id : 'reyon-fisi-app'
-        };
+        // =====================================================================
+        // BURAYA KENDİ FIREBASE CONFIG BİLGİLERİNİZİ YAPIŞTIRIN
+        // =====================================================================
+       const firebaseConfig = {
+  apiKey: "AIzaSyAUwSm0t_pAQPBhc0e_S8Rh2KXVDNEKd3c",
+  authDomain: "reyonfisi.firebaseapp.com",
+  projectId: "reyonfisi",
+  storageBucket: "reyonfisi.firebasestorage.app",
+  messagingSenderId: "646531863133",
+  appId: "1:646531863133:web:7b1a879ceb2271bcf1b3b4",
+  measurementId: "G-NS6P1Y27GG"
+};
+        // =====================================================================
 
-        // --- SES EFEKTİ (BEEP - Web Audio API) ---
-        function playBeep() {
-            if (!state.soundEnabled) return;
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                const ctx = new AudioCtx();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(1050, ctx.currentTime);
-                gain.gain.setValueAtTime(0.15, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.12);
-            } catch (e) {
-                // Ses çalma engellenirse sessiz devam et
+        let db;
+        const statusBadge = document.getElementById('db-status');
+
+        try {
+            if (firebaseConfig.apiKey === "BURAYA_API_KEY_GELECEK") {
+                throw new Error("Config girilmemiş");
             }
-            if (navigator.vibrate) {
-                navigator.vibrate(80);
-            }
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            statusBadge.textContent = "Çevrimiçi";
+            statusBadge.className = "text-[10px] bg-emerald-500 text-white px-2 py-0.5 rounded-full font-semibold";
+        } catch (err) {
+            statusBadge.textContent = "Ayar Bekliyor";
+            statusBadge.className = "text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full font-semibold";
+            alert("Firebase ayarları henüz yapılmamış! Lütfen kodun içindeki firebaseConfig alanını kendi Firebase bilgilerinizle doldurun.");
         }
 
-        // --- BİLDİRİM (TOAST) GÖSTERİCİ ---
-        window.showToast = function(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const colors = {
-                success: 'bg-emerald-600 text-white',
-                error: 'bg-rose-600 text-white',
-                warning: 'bg-amber-500 text-white',
-                info: 'bg-slate-800 text-white'
-            };
-            const icons = {
-                success: 'fa-circle-check',
-                error: 'fa-circle-exclamation',
-                warning: 'fa-triangle-exclamation',
-                info: 'fa-circle-info'
-            };
-            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2.5 transition-all duration-300 transform translate-y-0 opacity-100`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHTML(message)}</span>`;
-            container.appendChild(toast);
+        let sellers = [];
+        let receipts = [];
+        let currentScans = [];
+        let selectedSeller = '';
+        let html5QrCode = null;
+        let lastScannedCode = '';
+        let lastScannedTime = 0;
+        let currentModalReceipt = null;
 
-            setTimeout(() => {
-                toast.classList.add('opacity-0', '-translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 2600);
-        };
+        // Gerçek Zamanlı Dinleyiciler (Tüm cihazlarda anlık güncellenir)
+        if (db) {
+            onSnapshot(query(collection(db, "sellers"), orderBy("name")), (snapshot) => {
+                sellers = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderAll();
+            });
 
-        // --- GÜVENLİ HTML ESCAPE ---
-        function escapeHTML(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        // --- TARİH FORMATLAYICI ---
-        function formatDate(isoStr) {
-            if (!isoStr) return '-';
-            const d = new Date(isoStr);
-            return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
-                   ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-        }
-
-        // --- VERİTABANI BAŞLATMA (FIREBASE FIRESTORE) ---
-        async function initStorage() {
-            const syncDot = document.getElementById('sync-dot');
-            const syncStatus = document.getElementById('sync-status');
-
-            try {
-                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                    const firebaseConfig = JSON.parse(__firebase_config);
-                    const app = initializeApp(firebaseConfig);
-                    const auth = getAuth(app);
-                    state.db = getFirestore(app);
-
-                    // KURAL 3: Önce Auth işlemini tamamla
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        await signInWithCustomToken(auth, __initial_auth_token);
-                    } else {
-                        await signInAnonymously(auth);
-                    }
-
-                    state.useCloud = true;
-                    syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
-                    syncStatus.textContent = 'Bulut Senkronize';
-
-                    // KURAL 1 & 2: Public koleksiyonları dinle (orderBy/where kullanmadan bellekte sırala)
-                    const sellersCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'sellers');
-                    onSnapshot(sellersCol, (snapshot) => {
-                        const list = [];
-                        snapshot.forEach(docSnap => {
-                            list.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-                        // İlk açılışta satıcı yoksa örnek satıcıları ekle
-                        if (list.length === 0 && !sessionStorage.getItem('seeded_sellers')) {
-                            sessionStorage.setItem('seeded_sellers', '1');
-                            seedDefaultSellers();
-                        } else {
-                            state.sellers = list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'tr'));
-                            renderSellersUI();
-                        }
-                    }, (err) => {
-                        console.error('Satıcı dinleme hatası:', err);
-                    });
-
-                    const receiptsCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'receipts');
-                    onSnapshot(receiptsCol, (snapshot) => {
-                        const list = [];
-                        snapshot.forEach(docSnap => {
-                            list.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-                        // Yeniden eskiye sırala
-                        state.receipts = list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-                        updateCounters();
-                        renderActiveReceipts();
-                        renderArchivedReceipts();
-                    }, (err) => {
-                        console.error('Fiş dinleme hatası:', err);
-                    });
-
-                    return;
-                }
-            } catch (error) {
-                console.warn('Bulut bağlantısı kurulamadı, bellek içi moda geçiliyor:', error);
-            }
-
-            // Fallback: Bellek içi (In-Memory) mod
-            state.useCloud = false;
-            syncDot.className = 'w-2 h-2 rounded-full bg-sky-400 inline-block';
-            syncStatus.textContent = 'Canlı Oturum Modu';
-            state.sellers = [
-                { id: 's1', name: 'Ahmet Yılmaz', createdAt: new Date().toISOString() },
-                { id: 's2', name: 'Ayşe Demir', createdAt: new Date().toISOString() },
-                { id: 's3', name: 'Mehmet Kaya', createdAt: new Date().toISOString() }
-            ];
-            renderSellersUI();
-            updateCounters();
-            renderActiveReceipts();
-            renderArchivedReceipts();
-        }
-
-        async function seedDefaultSellers() {
-            const defaults = ['Ahmet Yılmaz', 'Ayşe Demir', 'Mehmet Kaya'];
-            const sellersCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'sellers');
-            for (const name of defaults) {
-                await addDoc(sellersCol, { name, createdAt: new Date().toISOString() });
-            }
+            onSnapshot(query(collection(db, "receipts"), orderBy("createdAt", "desc")), (snapshot) => {
+                receipts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderAll();
+            });
         }
 
         // --- SEKME GEÇİŞLERİ ---
-        window.switchTab = function(tabName) {
-            ['create', 'active', 'admin'].forEach(t => {
-                document.getElementById(`tab-${t}`).classList.add('hidden');
-                
-                // Masaüstü buton stilleri
-                const dBtn = document.getElementById(`nav-desk-${t}`);
-                if (t === tabName) {
-                    dBtn.className = 'nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-indigo-600 text-white shadow';
-                } else {
-                    dBtn.className = 'nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all text-slate-300 hover:text-white';
-                }
-
-                // Mobil buton stilleri
-                const mBtn = document.getElementById(`nav-mob-${t}`);
-                if (t === tabName) {
-                    mBtn.classList.remove('text-slate-500', 'font-semibold');
-                    mBtn.classList.add('text-indigo-600', 'font-bold');
-                } else {
-                    mBtn.classList.remove('text-indigo-600', 'font-bold');
-                    mBtn.classList.add('text-slate-500', 'font-semibold');
-                }
+        window.switchTab = function(tab) {
+            ['user', 'active', 'admin'].forEach(t => {
+                document.getElementById('tab-' + t).classList.add('hidden');
+                const btn = document.getElementById('nav-' + t);
+                btn.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+                btn.classList.add('hover:bg-indigo-600');
             });
 
-            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            const activeBtn = document.getElementById('nav-' + tab);
+            activeBtn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+            activeBtn.classList.remove('hover:bg-indigo-600');
 
-            // Başka sekmeye geçince kamerayı durdur (pil ve performans için)
-            if (tabName !== 'create' && state.cameraRunning) {
+            if (tab !== 'user' && html5QrCode) {
                 stopCamera();
             }
+            renderAll();
         };
 
-        // --- SATICI LİSTESİ ARAYÜZ GÜNCELLEME ---
-        function renderSellersUI() {
-            const select = document.getElementById('seller-select');
-            const prevVal = select.value || state.currentSeller;
-            
-            select.innerHTML = '<option value="">-- Lütfen İsminizi Seçin --</option>';
-            state.sellers.forEach(s => {
-                const opt = document.createElement('option');
-                opt.value = s.name;
-                opt.textContent = s.name;
-                select.appendChild(opt);
-            });
-
-            if (prevVal && state.sellers.some(s => s.name === prevVal)) {
-                select.value = prevVal;
-            }
-
-            // Satıcı yoksa uyarıyı göster
-            const hint = document.getElementById('no-sellers-hint');
-            if (state.sellers.length === 0) {
-                hint.classList.remove('hidden');
-            } else {
-                hint.classList.add('hidden');
-            }
-
-            // Admin satıcı listesini güncelle
-            const adminList = document.getElementById('admin-sellers-list');
-            document.getElementById('seller-total-count').textContent = state.sellers.length;
-            adminList.innerHTML = '';
-
-            if (state.sellers.length === 0) {
-                adminList.innerHTML = '<p class="text-xs text-slate-400 col-span-2 py-4 text-center">Henüz kayıtlı satıcı yok.</p>';
-            } else {
-                state.sellers.forEach(s => {
-                    const card = document.createElement('div');
-                    card.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200';
-                    card.innerHTML = `
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center">
-                                ${escapeHTML(s.name.charAt(0).toUpperCase())}
-                            </div>
-                            <span class="font-semibold text-sm text-slate-800">${escapeHTML(s.name)}</span>
-                        </div>
-                        <button onclick="askDeleteSeller('${s.id}', '${escapeHTML(s.name)}')" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition flex items-center justify-center" title="Satıcıyı Sil">
-                            <i class="fa-solid fa-trash-can text-sm"></i>
-                        </button>
-                    `;
-                    adminList.appendChild(card);
-                });
-            }
-        }
-
-        // --- KULLANICI / SATICI REYON FİŞİ OLUŞTURMA AKIŞI ---
-        window.handleSellerChange = function() {
-            const val = document.getElementById('seller-select').value;
-            state.currentSeller = val;
-            if (val) {
-                document.getElementById('active-seller-badge').textContent = val;
-                // Eğer halihazırda fiş açıksa satıcı adını güncelle
-                state.currentItems = state.currentItems.map(item => ({ ...item, sellerName: val }));
-                renderScannedTable();
-            }
-        };
-
-        window.startReceiptSession = function() {
-            const selectedSeller = document.getElementById('seller-select').value;
-            if (!selectedSeller) {
-                showToast('Lütfen önce listeden satıcı isminizi seçin!', 'warning');
-                document.getElementById('seller-select').focus();
+        // --- SATICI & BARKOD İŞLEMLERİ ---
+        window.startReceipt = function() {
+            const dropdown = document.getElementById('seller-dropdown');
+            if (!dropdown.value) {
+                alert('Lütfen önce listeden isminizi seçin!');
                 return;
             }
-
-            state.currentSeller = selectedSeller;
-            document.getElementById('active-seller-badge').textContent = selectedSeller;
-            document.getElementById('start-receipt-wrapper').classList.add('hidden');
-            document.getElementById('scanner-workspace').classList.remove('hidden');
-
+            selectedSeller = dropdown.value;
+            currentScans = [];
+            document.getElementById('current-seller-badge').textContent = selectedSeller;
+            document.getElementById('seller-select-card').classList.add('hidden');
+            document.getElementById('scanner-section').classList.remove('hidden');
+            renderCurrentScans();
             startCamera();
         };
 
-        // --- KAMERA İLE BARKOD OKUMA (Html5Qrcode) ---
-        window.startCamera = async function() {
-            const placeholder = document.getElementById('camera-placeholder');
-            const laser = document.getElementById('laser-overlay');
-            const liveBadge = document.getElementById('camera-live-badge');
-            const toggleBtn = document.getElementById('btn-toggle-cam');
+        function startCamera() {
+            const errBox = document.getElementById('camera-error');
+            errBox.classList.add('hidden');
 
-            placeholder.classList.add('hidden');
-            laser.classList.remove('hidden');
+            html5QrCode = new Html5Qrcode("reader");
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 250, height: 150 } },
+                (decodedText) => {
+                    const now = Date.now();
+                    if (decodedText === lastScannedCode && (now - lastScannedTime) < 1200) return;
+                    lastScannedCode = decodedText;
+                    lastScannedTime = now;
+                    addBarcodeItem(decodedText);
+                },
+                () => {}
+            ).catch(() => {
+                errBox.textContent = "Kamera açılamadı. Sitenizin HTTPS olduğundan ve kamera izni verdiğinizden emin olun.";
+                errBox.classList.remove('hidden');
+            });
+        }
 
-            try {
-                if (!state.html5QrCode) {
-                    state.html5QrCode = new Html5Qrcode("reader");
-                }
-
-                if (state.cameraRunning) return;
-
-                const config = {
-                    fps: 12,
-                    qrbox: { width: 260, height: 140 },
-                    aspectRatio: 1.5
-                };
-
-                await state.html5QrCode.start(
-                    { facingMode: "environment" },
-                    config,
-                    (decodedText) => {
-                        onBarcodeDetected(decodedText);
-                    },
-                    () => {
-                        // Okuma beklenirken oluşan kare hatalarını yoksay
-                    }
-                );
-
-                state.cameraRunning = true;
-                liveBadge.classList.remove('hidden');
-                liveBadge.classList.add('inline-flex');
-                toggleBtn.innerHTML = '<i class="fa-solid fa-video-slash"></i><span>Kamerayı Durdur</span>';
-                toggleBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 transition flex items-center gap-1.5';
-
-            } catch (err) {
-                console.warn('Kamera başlatılamadı:', err);
-                state.cameraRunning = false;
-                laser.classList.add('hidden');
-                liveBadge.classList.add('hidden');
-                placeholder.classList.remove('hidden');
-                document.getElementById('camera-status-msg').textContent =
-                    'Kamera açılamadı (izin verilmedi veya cihazda kamera yok). Aşağıdan manuel barkod girebilirsiniz.';
-                toggleBtn.innerHTML = '<i class="fa-solid fa-video"></i><span>Kamerayı Aç</span>';
-                toggleBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition flex items-center gap-1.5';
+        function stopCamera() {
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    html5QrCode = null;
+                }).catch(() => {});
             }
-        };
+        }
 
-        window.stopCamera = async function() {
-            const placeholder = document.getElementById('camera-placeholder');
-            const laser = document.getElementById('laser-overlay');
-            const liveBadge = document.getElementById('camera-live-badge');
-            const toggleBtn = document.getElementById('btn-toggle-cam');
-
-            try {
-                if (state.html5QrCode && state.cameraRunning) {
-                    await state.html5QrCode.stop();
-                }
-            } catch (e) {
-                console.warn('Kamera durdurma uyarısı:', e);
-            }
-
-            state.cameraRunning = false;
-            laser.classList.add('hidden');
-            liveBadge.classList.add('hidden');
-            placeholder.classList.remove('hidden');
-            document.getElementById('camera-status-msg').textContent = 'Kamera durduruldu.';
-            toggleBtn.innerHTML = '<i class="fa-solid fa-video"></i><span>Kamerayı Aç</span>';
-            toggleBtn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition flex items-center gap-1.5';
-        };
-
-        window.toggleCamera = function() {
-            if (state.cameraRunning) {
-                stopCamera();
-            } else {
-                startCamera();
-            }
-        };
-
-        window.toggleSound = function() {
-            state.soundEnabled = !state.soundEnabled;
-            const btn = document.getElementById('btn-sound');
-            if (state.soundEnabled) {
-                btn.innerHTML = '<i class="fa-solid fa-volume-high text-indigo-600"></i>';
-                showToast('Okuma sesi açıldı', 'info');
-            } else {
-                btn.innerHTML = '<i class="fa-solid fa-volume-xmark text-slate-400"></i>';
-                showToast('Okuma sesi kapatıldı', 'info');
-            }
-        };
-
-        // --- BARKOD OKUNDUĞUNDA İŞLEME (AYNI BARKOD BİLE OLSA ALT ALTA EKLENİR) ---
-        function onBarcodeDetected(code) {
-            const cleanCode = String(code || '').trim();
+        function addBarcodeItem(code) {
+            const cleanCode = code.trim();
             if (!cleanCode) return;
-
-            // Kamera titremesinde saniyenin onda birinde 5 kez okumayı engellemek için 900ms bekleme
-            // Ancak 900ms sonra aynı barkod tekrar okutulursa alt alta yeni satır olarak eklenir!
-            const now = Date.now();
-            if (cleanCode === state.lastScannedCode && (now - state.lastScannedTime) < 900) {
-                return;
-            }
-
-            state.lastScannedCode = cleanCode;
-            state.lastScannedTime = now;
-
-            addBarcodeToCurrentList(cleanCode);
+            currentScans.push({
+                barcode: cleanCode,
+                seller: selectedSeller,
+                time: new Date().toLocaleTimeString('tr-TR')
+            });
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                osc.frequency.value = 880;
+                osc.connect(ctx.destination);
+                osc.start();
+                setTimeout(() => osc.stop(), 80);
+            } catch(e) {}
+            renderCurrentScans();
         }
 
-        window.handleManualBarcode = function(e) {
+        window.addManualBarcode = function(e) {
             e.preventDefault();
-            const input = document.getElementById('manual-barcode-input');
-            const val = input.value.trim();
-            if (!val) return;
-
-            addBarcodeToCurrentList(val);
-            input.value = '';
-            input.focus();
+            const input = document.getElementById('manual-barcode');
+            if (input.value.trim()) {
+                addBarcodeItem(input.value);
+                input.value = '';
+            }
         };
 
-        function addBarcodeToCurrentList(barcode) {
-            if (!state.currentSeller) {
-                showToast('Lütfen önce satıcı seçin!', 'warning');
-                return;
-            }
-
-            playBeep();
-
-            // Her okutma ayrı bir satır olarak eklenir (birleştirme yapılmaz)
-            state.currentItems.push({
-                barcode: barcode,
-                sellerName: state.currentSeller,
-                scannedAt: new Date().toISOString()
-            });
-
-            renderScannedTable(true);
-            showToast(`Okutuldu: ${barcode}`, 'success');
-        }
-
-        window.removeScannedItem = function(index) {
-            state.currentItems.splice(index, 1);
-            renderScannedTable(false);
+        window.removeScanItem = function(index) {
+            currentScans.splice(index, 1);
+            renderCurrentScans();
         };
 
-        function renderScannedTable(highlightLast = false) {
-            const tbody = document.getElementById('scanned-table-body');
-            const emptyState = document.getElementById('empty-scan-state');
-            const countBadge = document.getElementById('scanned-count');
-
-            countBadge.textContent = state.currentItems.length;
-            tbody.innerHTML = '';
-
-            if (state.currentItems.length === 0) {
-                emptyState.classList.remove('hidden');
-                return;
-            }
-
-            emptyState.classList.add('hidden');
-
-            // Alt alta sıralama (1'den başlayarak okuma sırasına göre)
-            state.currentItems.forEach((item, idx) => {
-                const tr = document.createElement('tr');
-                const isLast = highlightLast && idx === state.currentItems.length - 1;
-                tr.className = `hover:bg-slate-50 transition ${isLast ? 'row-flash' : ''}`;
-                tr.innerHTML = `
-                    <td class="py-3 px-3 text-center font-bold text-slate-400 text-xs">${idx + 1}</td>
-                    <td class="py-3 px-3 font-mono font-bold text-slate-800 text-sm">${escapeHTML(item.barcode)}</td>
-                    <td class="py-3 px-3">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700">
-                            ${escapeHTML(item.sellerName)}
-                        </span>
+        function renderCurrentScans() {
+            document.getElementById('scan-count').textContent = currentScans.length;
+            const tbody = document.getElementById('scanned-list-body');
+            tbody.innerHTML = currentScans.map((item, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-2.5 text-slate-500">${idx + 1}</td>
+                    <td class="p-2.5 font-mono font-semibold">${item.barcode}</td>
+                    <td class="p-2.5 text-indigo-700 font-medium">${item.seller}</td>
+                    <td class="p-2.5 text-right">
+                        <button onclick="removeScanItem(${idx})" class="text-red-500 hover:text-red-700 font-bold px-2">✕</button>
                     </td>
-                    <td class="py-3 px-2 text-center">
-                        <button onclick="removeScannedItem(${idx})" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex items-center justify-center" title="Satırı Sil">
-                            <i class="fa-solid fa-trash text-xs"></i>
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            // En son eklenen satıra otomatik kaydır
-            const scrollWrap = tbody.closest('.overflow-y-auto');
-            if (scrollWrap && highlightLast) {
-                scrollWrap.scrollTop = scrollWrap.scrollHeight;
-            }
+                </tr>
+            `).join('');
         }
 
-        // --- REYON FİŞİNİ KAYDETME ---
-        window.saveCurrentReceipt = async function() {
-            if (!state.currentSeller) {
-                showToast('Satıcı seçimi eksik!', 'error');
-                return;
-            }
-            if (state.currentItems.length === 0) {
-                showToast('Kaydetmek için en az 1 barkod okutmalısınız!', 'warning');
-                return;
-            }
+        window.cancelReceipt = function() {
+            if (currentScans.length > 0 && !confirm('Okutulan barkodlar silinecek. Emin misiniz?')) return;
+            stopCamera();
+            document.getElementById('scanner-section').classList.add('hidden');
+            document.getElementById('seller-select-card').classList.remove('hidden');
+        };
 
-            const btn = document.getElementById('btn-save-receipt');
+        window.saveReceipt = async function() {
+            if (!db) return alert('Veritabanı bağlantısı yok!');
+            if (currentScans.length === 0) return alert('Henüz hiç barkod okutmadınız!');
+
+            const btn = document.getElementById('save-receipt-btn');
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Kaydediliyor...</span>';
-
-            const newReceipt = {
-                sellerName: state.currentSeller,
-                items: [...state.currentItems],
-                status: 'active',
-                createdAt: new Date().toISOString(),
-                archivedAt: null
-            };
+            btn.textContent = "Kaydediliyor...";
 
             try {
-                if (state.useCloud && state.db) {
-                    const receiptsCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'receipts');
-                    await addDoc(receiptsCol, newReceipt);
-                } else {
-                    newReceipt.id = 'rec_' + Date.now();
-                    state.receipts.unshift(newReceipt);
-                    updateCounters();
-                    renderActiveReceipts();
-                }
-
-                showToast('Reyon fişi başarıyla kaydedildi!', 'success');
-
-                // Çalışma alanını sıfırla ve Aktif Fişler sekmesine geç
-                await resetReceiptSession();
+                await addDoc(collection(db, "receipts"), {
+                    seller: selectedSeller,
+                    date: new Date().toLocaleString('tr-TR'),
+                    items: [...currentScans],
+                    archived: false,
+                    createdAt: serverTimestamp()
+                });
+                stopCamera();
+                currentScans = [];
+                document.getElementById('scanner-section').classList.add('hidden');
+                document.getElementById('seller-select-card').classList.remove('hidden');
                 switchTab('active');
-
-            } catch (err) {
-                console.error('Fiş kaydetme hatası:', err);
-                showToast('Fiş kaydedilirken bir hata oluştu!', 'error');
+            } catch (e) {
+                alert("Kayıt sırasında hata oluştu: " + e.message);
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-check-circle text-lg"></i><span>Reyon Fişini Kaydet ve Bitir</span>';
+                btn.textContent = "✓ Fişi Gönder";
             }
         };
 
-        window.askResetReceipt = function() {
-            if (state.currentItems.length === 0) {
-                resetReceiptSession();
-                return;
-            }
-            openConfirmModal(
-                'Fişi İptal Et?',
-                'Okuttuğunuz barkodlar kaydedilmeden silinecek. Emin misiniz?',
-                () => resetReceiptSession()
-            );
+        // --- AKTİF & ARŞİV FİŞLER ---
+        window.archiveReceipt = async function(id) {
+            if (!db) return;
+            await updateDoc(doc(db, "receipts", id), { archived: true });
         };
 
-        async function resetReceiptSession() {
-            await stopCamera();
-            state.currentItems = [];
-            state.lastScannedCode = '';
-            renderScannedTable();
-            document.getElementById('scanner-workspace').classList.add('hidden');
-            document.getElementById('start-receipt-wrapper').classList.remove('hidden');
-        }
-
-        // --- AKTİF FİŞLER LİSTESİ & ARŞİVLEME ---
-        function updateCounters() {
-            const activeCount = state.receipts.filter(r => r.status === 'active').length;
-            const archiveCount = state.receipts.filter(r => r.status === 'archived').length;
-
-            document.getElementById('badge-desk-active').textContent = activeCount;
-            document.getElementById('badge-mob-active').textContent = activeCount;
-            document.getElementById('badge-archive-count').textContent = archiveCount;
-        }
-
-        window.renderActiveReceipts = function() {
-            const container = document.getElementById('active-receipts-list');
-            const emptyState = document.getElementById('empty-active-state');
-            const query = (document.getElementById('search-active').value || '').toLowerCase().trim();
-
-            const activeList = state.receipts.filter(r => {
-                if (r.status !== 'active') return false;
-                if (!query) return true;
-                const matchSeller = (r.sellerName || '').toLowerCase().includes(query);
-                const matchBarcode = (r.items || []).some(i => (i.barcode || '').toLowerCase().includes(query));
-                return matchSeller || matchBarcode;
-            });
-
-            container.innerHTML = '';
-
-            if (activeList.length === 0) {
-                emptyState.classList.remove('hidden');
-                return;
-            }
-            emptyState.classList.add('hidden');
-
-            activeList.forEach(rec => {
-                const count = (rec.items || []).length;
-                const card = document.createElement('div');
-                card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-indigo-200 transition';
-                card.innerHTML = `
-                    <div class="flex items-start sm:items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-extrabold text-lg shrink-0">
-                            ${escapeHTML((rec.sellerName || '?').charAt(0).toUpperCase())}
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <h3 class="font-extrabold text-slate-800 text-base">${escapeHTML(rec.sellerName)}</h3>
-                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">
-                                    ${count} Barkod
-                                </span>
-                            </div>
-                            <p class="text-xs text-slate-400 mt-1">
-                                <i class="fa-regular fa-clock mr-1"></i>${formatDate(rec.createdAt)}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                        <button onclick="openDetailModal('${rec.id}')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-eye"></i>
-                            <span>Göster</span>
-                        </button>
-                        <button onclick="askArchiveReceipt('${rec.id}', '${escapeHTML(rec.sellerName)}')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 active:scale-95 text-xs font-bold transition flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-box-archive"></i>
-                            <span>Arşivle</span>
-                        </button>
-                    </div>
-                `;
-                container.appendChild(card);
-            });
+        window.deleteReceiptPermanent = async function(id) {
+            if (!db || !confirm('Bu arşiv kaydı kalıcı olarak silinsin mi?')) return;
+            await deleteDoc(doc(db, "receipts", id));
         };
 
-        window.askArchiveReceipt = function(receiptId, sellerName) {
-            openConfirmModal(
-                'Fişi Arşivle?',
-                `"${sellerName}" satıcısına ait bu reyon fişi aktif listeden kaldırılıp Admin Arşiv bölümüne taşınacak.`,
-                () => archiveReceipt(receiptId)
-            );
-        };
-
-        async function archiveReceipt(receiptId) {
-            try {
-                if (state.useCloud && state.db) {
-                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'receipts', receiptId);
-                    await updateDoc(docRef, {
-                        status: 'archived',
-                        archivedAt: new Date().toISOString()
-                    });
-                } else {
-                    const target = state.receipts.find(r => r.id === receiptId);
-                    if (target) {
-                        target.status = 'archived';
-                        target.archivedAt = new Date().toISOString();
-                    }
-                    updateCounters();
-                    renderActiveReceipts();
-                    renderArchivedReceipts();
-                }
-                showToast('Fiş arşivlendi ve listeden kaldırıldı.', 'info');
-            } catch (err) {
-                console.error('Arşivleme hatası:', err);
-                showToast('Arşivleme sırasında hata oluştu.', 'error');
-            }
-        }
-
-        // --- DETAY ("GÖSTER") MODALI ---
-        window.openDetailModal = function(receiptId) {
-            const rec = state.receipts.find(r => r.id === receiptId);
+        window.openModal = function(id) {
+            const rec = receipts.find(r => r.id === id);
             if (!rec) return;
+            currentModalReceipt = rec;
+            document.getElementById('modal-seller-title').textContent = rec.seller + ' - Reyon Fişi';
+            document.getElementById('modal-date-subtitle').textContent = `${rec.date} • Toplam ${rec.items.length} kalem`;
+            document.getElementById('modal-table-body').innerHTML = rec.items.map((item, idx) => `
+                <tr>
+                    <td class="p-2 text-slate-500">${idx + 1}</td>
+                    <td class="p-2 font-mono font-semibold">${item.barcode}</td>
+                    <td class="p-2">${rec.seller}</td>
+                </tr>
+            `).join('');
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        };
 
-            state.modalReceipt = rec;
+        window.closeModal = function() {
+            document.getElementById('receipt-modal').classList.add('hidden');
+        };
 
-            document.getElementById('modal-seller-name').textContent = rec.sellerName;
-            document.getElementById('modal-receipt-date').textContent = formatDate(rec.createdAt);
-            document.getElementById('modal-total-items').textContent = (rec.items || []).length;
-
-            const statusBadge = document.getElementById('modal-status-badge');
-            if (rec.status === 'archived') {
-                statusBadge.textContent = 'Arşivlenmiş Fiş';
-                statusBadge.className = 'px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-amber-500/20 text-amber-300';
-            } else {
-                statusBadge.textContent = 'Aktif Fiş';
-                statusBadge.className = 'px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-md bg-emerald-500/20 text-emerald-300';
-            }
-
-            const tbody = document.getElementById('modal-barcodes-body');
-            tbody.innerHTML = '';
-
-            (rec.items || []).forEach((item, index) => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50';
-                tr.innerHTML = `
-                    <td class="py-3 px-4 text-center font-bold text-slate-400 text-xs">${index + 1}</td>
-                    <td class="py-3 px-4 font-mono font-bold text-slate-800 text-sm">${escapeHTML(item.barcode)}</td>
-                    <td class="py-3 px-4 text-xs font-semibold text-indigo-700">${escapeHTML(item.sellerName || rec.sellerName)}</td>
-                `;
-                tbody.appendChild(tr);
+        window.exportModalCSV = function() {
+            if (!currentModalReceipt) return;
+            let csv = "\uFEFFSira;Barkod;Satici Adi;Tarih\n";
+            currentModalReceipt.items.forEach((item, idx) => {
+                csv += `${idx + 1};"${item.barcode}";"${currentModalReceipt.seller}";"${currentModalReceipt.date}"\n`;
             });
-
-            document.getElementById('detail-modal').classList.remove('hidden');
-        };
-
-        window.closeDetailModal = function() {
-            document.getElementById('detail-modal').classList.add('hidden');
-            state.modalReceipt = null;
-        };
-
-        // Barkodları Panoya Kopyala (document.execCommand ile iframe uyumlu)
-        window.copyModalBarcodes = function() {
-            if (!state.modalReceipt) return;
-            const lines = (state.modalReceipt.items || []).map(i => i.barcode).join('\n');
-            const textarea = document.createElement('textarea');
-            textarea.value = lines;
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                showToast('Barkod listesi panoya kopyalandı!', 'success');
-            } catch (e) {
-                showToast('Kopyalama başarısız oldu.', 'error');
-            }
-            document.body.removeChild(textarea);
-        };
-
-        // Excel / CSV Olarak İndir
-        window.downloadModalCSV = function() {
-            if (!state.modalReceipt) return;
-            const rec = state.modalReceipt;
-            let csvContent = "\uFEFFSira;Barkod;Satici;Tarih\n";
-            (rec.items || []).forEach((item, idx) => {
-                csvContent += `${idx + 1};"${item.barcode}";"${item.sellerName || rec.sellerName}";"${formatDate(rec.createdAt)}"\n`;
-            });
-
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', `ReyonFisi_${rec.sellerName.replace(/\s+/g, '_')}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-            showToast('CSV / Excel dosyası indirildi.', 'success');
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Reyon_Fisi_${currentModalReceipt.seller.replace(/\s+/g, '_')}.csv`;
+            a.click();
         };
 
-        // --- ADMIN PANELİ İŞLEMLERİ ---
-        window.handleAdminLogin = function(e) {
+        // --- ADMİN İŞLEMLERİ ---
+        window.loginAdmin = function(e) {
             e.preventDefault();
-            const pass = document.getElementById('admin-password-input').value.trim();
+            const pass = document.getElementById('admin-password').value;
             if (pass === '1234') {
-                state.isAdminLoggedIn = true;
-                document.getElementById('admin-password-input').value = '';
+                document.getElementById('admin-password').value = '';
                 document.getElementById('admin-login-box').classList.add('hidden');
                 document.getElementById('admin-dashboard').classList.remove('hidden');
-                showToast('Admin paneline giriş yapıldı.', 'success');
+                renderAll();
             } else {
-                showToast('Hatalı şifre! (Varsayılan: 1234)', 'error');
+                alert('Hatalı şifre! (Varsayılan: 1234)');
             }
         };
 
         window.logoutAdmin = function() {
-            state.isAdminLoggedIn = false;
-            document.getElementById('admin-dashboard').classList.add('hidden');
             document.getElementById('admin-login-box').classList.remove('hidden');
-            showToast('Admin oturumu kapatıldı.', 'info');
+            document.getElementById('admin-dashboard').classList.add('hidden');
         };
 
-        window.switchAdminSubTab = function(sub) {
-            const btnSellers = document.getElementById('subtab-btn-sellers');
-            const btnArchive = document.getElementById('subtab-btn-archive');
-            const secSellers = document.getElementById('admin-section-sellers');
-            const secArchive = document.getElementById('admin-section-archive');
-
-            if (sub === 'sellers') {
-                btnSellers.className = 'py-2.5 px-4 rounded-xl text-sm font-bold bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-2';
-                btnArchive.className = 'py-2.5 px-4 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-2';
-                secSellers.classList.remove('hidden');
-                secArchive.classList.add('hidden');
-            } else {
-                btnArchive.className = 'py-2.5 px-4 rounded-xl text-sm font-bold bg-white text-slate-900 shadow-sm transition flex items-center justify-center gap-2';
-                btnSellers.className = 'py-2.5 px-4 rounded-xl text-sm font-bold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-2';
-                secArchive.classList.remove('hidden');
-                secSellers.classList.add('hidden');
-                renderArchivedReceipts();
-            }
-        };
-
-        // Yeni Satıcı Ekleme
-        window.addNewSeller = async function(e) {
+        window.addSeller = async function(e) {
             e.preventDefault();
+            if (!db) return alert('Veritabanı bağlantısı yok!');
             const input = document.getElementById('new-seller-name');
             const name = input.value.trim();
             if (!name) return;
-
-            if (state.sellers.some(s => s.name.toLowerCase() === name.toLowerCase())) {
-                showToast('Bu isimde bir satıcı zaten kayıtlı!', 'warning');
+            if (sellers.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+                alert('Bu satıcı zaten listede var.');
                 return;
             }
-
-            try {
-                if (state.useCloud && state.db) {
-                    const sellersCol = collection(state.db, 'artifacts', state.appId, 'public', 'data', 'sellers');
-                    await addDoc(sellersCol, { name, createdAt: new Date().toISOString() });
-                } else {
-                    state.sellers.push({ id: 's_' + Date.now(), name, createdAt: new Date().toISOString() });
-                    state.sellers.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
-                    renderSellersUI();
-                }
-                input.value = '';
-                showToast(`"${name}" satıcı listesine eklendi.`, 'success');
-            } catch (err) {
-                console.error('Satıcı ekleme hatası:', err);
-                showToast('Satıcı eklenirken hata oluştu.', 'error');
-            }
+            input.value = '';
+            await addDoc(collection(db, "sellers"), { name });
         };
 
-        // Satıcı Silme
-        window.askDeleteSeller = function(sellerId, sellerName) {
-            openConfirmModal(
-                'Satıcıyı Sil?',
-                `"${sellerName}" isimli satıcı listeden kaldırılacak. Onaylıyor musunuz?`,
-                () => deleteSeller(sellerId)
-            );
+        window.removeSeller = async function(id, name) {
+            if (!db || !confirm(`"${name}" listeden silinsin mi?`)) return;
+            await deleteDoc(doc(db, "sellers", id));
         };
 
-        async function deleteSeller(sellerId) {
-            try {
-                if (state.useCloud && state.db) {
-                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'sellers', sellerId);
-                    await deleteDoc(docRef);
-                } else {
-                    state.sellers = state.sellers.filter(s => s.id !== sellerId);
-                    renderSellersUI();
-                }
-                showToast('Satıcı silindi.', 'info');
-            } catch (err) {
-                console.error('Satıcı silme hatası:', err);
-                showToast('Satıcı silinemedi.', 'error');
-            }
-        }
+        // --- EKRAN GÜNCELLEME ---
+        function renderAll() {
+            const dropdown = document.getElementById('seller-dropdown');
+            const currentVal = dropdown.value;
+            dropdown.innerHTML = '<option value="">-- Satıcı Seçiniz --</option>' +
+                sellers.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+            if (sellers.some(s => s.name === currentVal)) dropdown.value = currentVal;
 
-        // --- ARŞİVLENEN FİŞLERİ LİSTELEME (SADECE ADMIN) ---
-        window.renderArchivedReceipts = function() {
-            const container = document.getElementById('archived-receipts-list');
-            const emptyState = document.getElementById('empty-archive-state');
-            const query = (document.getElementById('search-archive').value || '').toLowerCase().trim();
+            document.getElementById('no-seller-warning').classList.toggle('hidden', sellers.length > 0);
 
-            const archivedList = state.receipts.filter(r => {
-                if (r.status !== 'archived') return false;
-                if (!query) return true;
-                const matchSeller = (r.sellerName || '').toLowerCase().includes(query);
-                const matchBarcode = (r.items || []).some(i => (i.barcode || '').toLowerCase().includes(query));
-                return matchSeller || matchBarcode;
-            });
-
-            container.innerHTML = '';
-
-            if (archivedList.length === 0) {
-                emptyState.classList.remove('hidden');
-                return;
-            }
-            emptyState.classList.add('hidden');
-
-            archivedList.forEach(rec => {
-                const count = (rec.items || []).length;
-                const card = document.createElement('div');
-                card.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
-                card.innerHTML = `
-                    <div>
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 uppercase">Arşiv</span>
-                            <h4 class="font-extrabold text-slate-800 text-sm">${escapeHTML(rec.sellerName)}</h4>
-                            <span class="text-xs font-bold text-indigo-600">(${count} Barkod)</span>
+            const activeList = receipts.filter(r => !r.archived);
+            document.getElementById('active-count').textContent = activeList.length;
+            const activeContainer = document.getElementById('active-receipts-list');
+            if (activeList.length === 0) {
+                activeContainer.innerHTML = '<div class="bg-white p-6 rounded-2xl text-center text-slate-400 text-sm border border-slate-200">Henüz aktif reyon fişi bulunmuyor.</div>';
+            } else {
+                activeContainer.innerHTML = activeList.map(rec => `
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                        <div>
+                            <div class="font-bold text-slate-800 text-base">${rec.seller}</div>
+                            <div class="text-xs text-slate-500">${rec.date} • <span class="font-semibold text-indigo-600">${rec.items.length} Barkod</span></div>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-1">
-                            Oluşturma: ${formatDate(rec.createdAt)} • Arşiv: ${formatDate(rec.archivedAt)}
-                        </p>
+                        <div class="flex gap-2">
+                            <button onclick="openModal('${rec.id}')" class="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3.5 py-2 rounded-xl text-sm font-semibold">Göster</button>
+                            <button onclick="archiveReceipt('${rec.id}')" class="bg-amber-50 text-amber-700 hover:bg-amber-100 px-3.5 py-2 rounded-xl text-sm font-semibold">Arşivle</button>
+                        </div>
                     </div>
-
-                    <div class="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                        <button onclick="openDetailModal('${rec.id}')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-eye"></i><span>Göster</span>
-                        </button>
-                        <button onclick="restoreReceipt('${rec.id}')" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition flex items-center gap-1" title="Aktif Listeye Geri Al">
-                            <i class="fa-solid fa-rotate-left"></i><span>Geri Al</span>
-                        </button>
-                        <button onclick="askDeleteReceipt('${rec.id}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold transition" title="Kalıcı Olarak Sil">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </div>
-                `;
-                container.appendChild(card);
-            });
-        };
-
-        window.restoreReceipt = async function(receiptId) {
-            try {
-                if (state.useCloud && state.db) {
-                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'receipts', receiptId);
-                    await updateDoc(docRef, { status: 'active', archivedAt: null });
-                } else {
-                    const target = state.receipts.find(r => r.id === receiptId);
-                    if (target) {
-                        target.status = 'active';
-                        target.archivedAt = null;
-                    }
-                    updateCounters();
-                    renderActiveReceipts();
-                    renderArchivedReceipts();
-                }
-                showToast('Fiş aktif listeye geri alındı.', 'success');
-            } catch (err) {
-                showToast('İşlem sırasında hata oluştu.', 'error');
+                `).join('');
             }
-        };
 
-        window.askDeleteReceipt = function(receiptId) {
-            openConfirmModal(
-                'Kalıcı Olarak Sil?',
-                'Bu arşivlenmiş fiş tamamen silinecek ve geri alınamayacak.',
-                () => deleteReceiptPermanently(receiptId)
-            );
-        };
+            document.getElementById('admin-seller-list').innerHTML = sellers.length === 0
+                ? '<p class="p-3 text-xs text-slate-400">Kayıtlı satıcı yok.</p>'
+                : sellers.map(s => `
+                    <div class="flex justify-between items-center p-3 text-sm bg-white">
+                        <span class="font-medium">${s.name}</span>
+                        <button onclick="removeSeller('${s.id}', '${s.name}')" class="text-red-600 hover:underline text-xs font-medium">Sil</button>
+                    </div>
+                `).join('');
 
-        async function deleteReceiptPermanently(receiptId) {
-            try {
-                if (state.useCloud && state.db) {
-                    const docRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', 'receipts', receiptId);
-                    await deleteDoc(docRef);
-                } else {
-                    state.receipts = state.receipts.filter(r => r.id !== receiptId);
-                    updateCounters();
-                    renderActiveReceipts();
-                    renderArchivedReceipts();
-                }
-                showToast('Fiş kalıcı olarak silindi.', 'info');
-            } catch (err) {
-                showToast('Silme işlemi başarısız.', 'error');
+            const archivedList = receipts.filter(r => r.archived);
+            document.getElementById('archived-count').textContent = archivedList.length;
+            const archivedContainer = document.getElementById('archived-receipts-list');
+            if (archivedList.length === 0) {
+                archivedContainer.innerHTML = '<p class="text-xs text-slate-400">Arşivlenmiş fiş bulunmuyor.</p>';
+            } else {
+                archivedContainer.innerHTML = archivedList.map(rec => `
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                            <div class="font-bold text-sm text-slate-800">${rec.seller}</div>
+                            <div class="text-xs text-slate-500">${rec.date} • ${rec.items.length} Barkod</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="openModal('${rec.id}')" class="bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold">Göster</button>
+                            <button onclick="deleteReceiptPermanent('${rec.id}')" class="bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-xs font-semibold">Sil</button>
+                        </div>
+                    </div>
+                `).join('');
             }
         }
-
-        // --- ÖZEL ONAY MODALI YÖNETİMİ ---
-        let confirmCallback = null;
-        function openConfirmModal(title, message, onConfirm) {
-            document.getElementById('confirm-title').textContent = title;
-            document.getElementById('confirm-message').textContent = message;
-            confirmCallback = onConfirm;
-            document.getElementById('confirm-modal').classList.remove('hidden');
-        }
-
-        window.closeConfirmModal = function() {
-            document.getElementById('confirm-modal').classList.add('hidden');
-            confirmCallback = null;
-        };
-
-        document.getElementById('confirm-yes-btn').addEventListener('click', () => {
-            if (typeof confirmCallback === 'function') {
-                confirmCallback();
-            }
-            closeConfirmModal();
-        });
-
-        // Uygulamayı Başlat
-        window.addEventListener('DOMContentLoaded', () => {
-            initStorage();
-        });
     </script>
 </body>
 </html>
