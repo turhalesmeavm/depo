@@ -40,16 +40,40 @@
             background-color: #f8fafc;
             -webkit-tap-highlight-color: transparent;
         }
-        /* Kamera okuyucu alanının mobil ekrana tam oturması için */
+        /* Kamera görüntüsünü telefonda kırpmadan ve tam genişlikte göster. */
         #reader {
             width: 100% !important;
+            min-width: 0 !important;
             border: none !important;
             border-radius: 1rem;
             overflow: hidden;
         }
-        #reader video {
-            object-fit: cover !important;
+        #reader__scan_region {
+            width: 100% !important;
+            min-height: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+        }
+        #reader video,
+        #reader__scan_region video {
+            display: block !important;
+            width: 100% !important;
+            height: auto !important;
+            max-width: 100% !important;
+            max-height: 58vh !important;
+            object-fit: contain !important;
+            margin: 0 auto !important;
             border-radius: 1rem;
+        }
+        #reader canvas {
+            max-width: 100% !important;
+        }
+        @media (max-width: 640px) {
+            #camera-wrapper { padding: 0.75rem !important; }
+            #reader__dashboard { padding: 0.5rem !important; }
+            #reader__scan_region { min-height: 0 !important; }
         }
         /* Okuma başarılı olduğunda yeşil parlama efekti */
         @keyframes scanFlash {
@@ -966,15 +990,23 @@
                 }
                 if (isCameraRunning) return;
 
+                // Ekran genişliğine göre tarama penceresi; küçük telefonlarda taşmayı önler.
+                const scanWidth = Math.max(180, Math.min(280, Math.floor(
+                    document.getElementById('reader').clientWidth * 0.82
+                )));
                 const config = {
                     fps: 12,
-                    qrbox: { width: 250, height: 150 },
-                    aspectRatio: 1.5,
+                    qrbox: { width: scanWidth, height: Math.round(scanWidth * 0.48) },
+                    aspectRatio: 1.333,
                     formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
                 };
 
                 await html5QrCode.start(
-                    { facingMode: "environment" },
+                    {
+                        facingMode: "environment",
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
                     config,
                     (decodedText) => onBarcodeDetected(decodedText),
                     () => {}
