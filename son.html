@@ -43,37 +43,13 @@
         /* Kamera okuyucu alanının mobil ekrana tam oturması için */
         #reader {
             width: 100% !important;
-            min-width: 0;
             border: none !important;
             border-radius: 1rem;
             overflow: hidden;
         }
-        /* Mobilde kamera görüntüsünü kırpmadan, kullanılabilir alana sığdır. */
-        #reader__scan_region {
-            width: 100% !important;
-            min-height: 180px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-        }
-        #reader video,
-        #reader__scan_region video {
-            display: block !important;
-            width: 100% !important;
-            height: auto !important;
-            max-width: 100% !important;
-            max-height: 62vh !important;
-            object-fit: contain !important;
+        #reader video {
+            object-fit: cover !important;
             border-radius: 1rem;
-        }
-        #reader canvas {
-            max-width: 100% !important;
-        }
-        @media (max-width: 640px) {
-            #camera-wrapper { padding: 0.75rem; }
-            #reader { min-height: 180px; }
-            #reader__dashboard { padding: 0.5rem !important; }
         }
         /* Okuma başarılı olduğunda yeşil parlama efekti */
         @keyframes scanFlash {
@@ -314,12 +290,7 @@
                 <div>
                     <h2 class="text-lg font-bold text-slate-900">Aktif Reyon Fişleri</h2>
                     <p class="text-xs text-slate-500">Hazırlanan fişleri inceleyebilir veya arşive kaldırabilirsiniz.</p>
-                    <p id="notification-status" class="text-xs text-slate-500 mt-1">Bildirimler kapalı</p>
                 </div>
-                <button id="enable-notifications-btn" onclick="enableReceiptNotifications()"
-                    class="w-full sm:w-auto bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs py-2.5 px-3 rounded-xl transition flex items-center justify-center gap-2">
-                    <i data-lucide="bell" class="w-4 h-4"></i> Bildirimleri Aç
-                </button>
                 <!-- Arama Kutusu -->
                 <div class="relative w-full sm:w-64">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
@@ -676,7 +647,6 @@
         let lastScanTime = 0;
         const SCAN_DEBOUNCE_MS = 2000;
         let confirmCallback = null;
-        let receiptsSnapshotInitialized = false;
 
         // --- FIREBASE YAPILANDIRMA ÇÖZÜMLEYİCİ ---
         function resolveFirebaseConfig() {
@@ -704,7 +674,6 @@
         // --- BAŞLANGIÇ YÜKLEMESİ ---
         window.addEventListener('DOMContentLoaded', async () => {
             lucide.createIcons();
-            updateNotificationUI();
             const config = resolveFirebaseConfig();
             if (!config) {
                 updateConnectionUI('disconnected', 'Yapılandırma Bekleniyor');
@@ -792,19 +761,6 @@
             // Kural 2: orderBy veya bileşik where kullanmadan tüm koleksiyonu çekip JS belleğinde filtrele/sırala
             const receiptsCol = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
             onSnapshot(receiptsCol, (snapshot) => {
-                // İlk yüklemede eski fişler için bildirim gönderme.
-                if (receiptsSnapshotInitialized) {
-                    snapshot.docChanges().forEach((change) => {
-                        if (change.type === 'added') {
-                            const newReceipt = change.doc.data();
-                            if (newReceipt.status === 'active') {
-                                sendReceiptNotification(newReceipt);
-                            }
-                        }
-                    });
-                }
-                receiptsSnapshotInitialized = true;
-
                 const allReceipts = [];
                 snapshot.forEach((docItem) => {
                     allReceipts.push({ id: docItem.id, ...docItem.data() });
@@ -943,88 +899,17 @@
             } catch (e) {}
         }
 
-        // --- AKTİF REYON FİŞİ BİLDİRİMLERİ ---
-        function updateNotificationUI() {
-            const button = document.getElementById('enable-notifications-btn');
-            const status = document.getElementById('notification-status');
-            if (!button || !status) return;
-
-            if (!('Notification' in window)) {
-                button.disabled = true;
-                button.textContent = 'Bildirim desteklenmiyor';
-                status.textContent = 'Bu tarayıcı bildirimleri desteklemiyor.';
-            } else if (Notification.permission === 'granted') {
-                button.innerHTML = '<i data-lucide="bell-ring" class="w-4 h-4"></i> Bildirimler Açık';
-                button.className = 'w-full sm:w-auto bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-2';
-                status.textContent = 'Yeni aktif reyon fişlerinde bildirim alacaksınız.';
-            } else if (Notification.permission === 'denied') {
-                button.textContent = 'Tarayıcı bildirim izni kapalı';
-                status.textContent = 'Bildirim iznini tarayıcı site ayarlarından açabilirsiniz.';
-            } else {
-                button.innerHTML = '<i data-lucide="bell" class="w-4 h-4"></i> Bildirimleri Aç';
-                status.textContent = 'Bildirimler kapalı';
-            }
-            if (window.lucide) lucide.createIcons();
-        }
-
-        async function enableReceiptNotifications() {
-            if (!('Notification' in window)) {
-                showToast('Bu tarayıcı bildirimleri desteklemiyor.', 'error');
-                updateNotificationUI();
-                return;
-            }
-            if (!window.isSecureContext) {
-                showToast('Bildirimler için HTTPS bağlantısı gereklidir.', 'error');
-                return;
-            }
-            try {
-                const permission = await Notification.requestPermission();
-                updateNotificationUI();
-                if (permission === 'granted') {
-                    showToast('Yeni reyon fişi bildirimleri açıldı.', 'success');
-                    new Notification('Reyon Fişi', {
-                        body: 'Yeni aktif reyon fişleri için bildirimler etkinleştirildi.',
-                        tag: 'reyon-fisi-ready'
-                    });
-                } else {
-                    showToast('Bildirim izni verilmedi.', 'info');
-                }
-            } catch (error) {
-                console.error('Bildirim izni hatası:', error);
-                showToast('Bildirim izni alınamadı.', 'error');
-            }
-        }
-
-        function sendReceiptNotification(receipt) {
-            if (!('Notification' in window) || Notification.permission !== 'granted') return;
-            const customer = receipt.customerName || 'İsimsiz müşteri';
-            const seller = receipt.seller || 'Satıcı belirtilmedi';
-            try {
-                const notification = new Notification('Yeni Aktif Reyon Fişi', {
-                    body: `${customer} • ${seller}`,
-                    tag: `receipt-${receipt.timestamp || Date.now()}`,
-                    renotify: false
-                });
-                notification.onclick = () => {
-                    window.focus();
-                    switchTab('active');
-                    notification.close();
-                };
-            } catch (error) {
-                console.warn('Tarayıcı bildirimi gösterilemedi:', error);
-            }
-        }
-
         // --- 1. REYON FİŞİ OLUŞTURMA & BARKOD OKUMA ---
         function renderSellerDropdown() {
             const select = document.getElementById('seller-select');
+            if (state.sellers.length === 0) {
+                select.innerHTML = `<option value="">Lütfen Admin panelinden satıcı ekleyin</option>`;
+                return;
+            }
             const prevVal = select.value;
-            select.innerHTML = `<option value="" disabled selected>Satıcı Seçin</option>` +
-                state.sellers.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
+            select.innerHTML = state.sellers.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
             if (state.sellers.includes(prevVal)) {
                 select.value = prevVal;
-            } else {
-                select.value = '';
             }
         }
 
@@ -1081,15 +966,11 @@
                 }
                 if (isCameraRunning) return;
 
-                // Kareyi cihazın gerçek kamera alanına göre hesapla; sabit oran
-                // mobilde önizlemenin kesilmesine neden olabiliyor.
                 const config = {
                     fps: 12,
-                    qrbox: (viewfinderWidth, viewfinderHeight) => {
-                        const edge = Math.min(viewfinderWidth, viewfinderHeight);
-                        const size = Math.max(140, Math.floor(edge * (window.innerWidth < 640 ? 0.72 : 0.65)));
-                        return { width: Math.min(size, viewfinderWidth), height: Math.min(size, viewfinderHeight) };
-                    }
+                    qrbox: { width: 250, height: 150 },
+                    aspectRatio: 1.5,
+                    formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
                 };
 
                 await html5QrCode.start(
@@ -1136,8 +1017,12 @@
             const cleanCode = barcodeText.trim();
             if (!cleanCode || !state.currentSession) return;
 
+            // Yalnızca 13 haneli EAN-13 barkodları kabul et.
+            if (!/^\d{13}$/.test(cleanCode)) return;
+
             const now = Date.now();
-            if (cleanCode === lastScannedCode && (now - lastScanTime) < SCAN_DEBOUNCE_MS) {
+            // Bir barkod okunduktan sonra, türü farklı olsa bile 2 saniye bekle.
+            if (now - lastScanTime < SCAN_DEBOUNCE_MS) {
                 return;
             }
 
@@ -1721,7 +1606,6 @@
         // --- ES MODULE FONKSİYONLARINI HTML ONCLICK OLAYLARINA AÇMA ---
         Object.assign(window, {
             switchTab,
-            enableReceiptNotifications,
             startReceiptSession,
             toggleCamera,
             handleManualBarcode,
