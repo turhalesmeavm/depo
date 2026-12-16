@@ -40,16 +40,40 @@
             background-color: #f8fafc;
             -webkit-tap-highlight-color: transparent;
         }
-        /* Kamera okuyucu alanının mobil ekrana tam oturması için */
+        /* Kamera görüntüsünü telefonda kırpmadan ve tam genişlikte göster. */
         #reader {
             width: 100% !important;
+            min-width: 0 !important;
             border: none !important;
             border-radius: 1rem;
             overflow: hidden;
         }
-        #reader video {
-            object-fit: cover !important;
+        #reader__scan_region {
+            width: 100% !important;
+            min-height: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+        }
+        #reader video,
+        #reader__scan_region video {
+            display: block !important;
+            width: 100% !important;
+            height: auto !important;
+            max-width: 100% !important;
+            max-height: 58vh !important;
+            object-fit: contain !important;
+            margin: 0 auto !important;
             border-radius: 1rem;
+        }
+        #reader canvas {
+            max-width: 100% !important;
+        }
+        @media (max-width: 640px) {
+            #camera-wrapper { padding: 0.75rem !important; }
+            #reader__dashboard { padding: 0.5rem !important; }
+            #reader__scan_region { min-height: 0 !important; }
         }
         /* Okuma başarılı olduğunda yeşil parlama efekti */
         @keyframes scanFlash {
@@ -956,23 +980,33 @@
             const statusMsg = document.getElementById('camera-status-msg');
             const errorText = document.getElementById('camera-error-text');
             const toggleBtn = document.getElementById('btn-toggle-camera');
+            const reader = document.getElementById('reader');
 
             statusMsg.classList.remove('hidden');
             errorText.textContent = "Arka kamera başlatılıyor...";
 
             try {
-                if (!html5QrCode) {
-                    html5QrCode = new Html5Qrcode("reader");
-                }
                 if (isCameraRunning) return;
 
+                // Kamera alanı görünür hale geldikten sonra ölçüsünü al.
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("reader", {
+                        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
+                    });
+                }
+
+                const availableWidth = reader.clientWidth || reader.parentElement.clientWidth || 320;
+                const scanWidth = Math.max(160, Math.min(280, Math.floor(availableWidth * 0.82)));
                 const config = {
-                    fps: 12,
-                    qrbox: { width: 250, height: 150 },
-                    aspectRatio: 1.5,
+                    fps: 10,
+                    qrbox: { width: scanWidth, height: Math.round(scanWidth * 0.48) },
                     formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13]
                 };
 
+                // En uyumlu başlatma biçimi: yalnızca arka kamera tercihi.
+                // Bazı mobil tarayıcılar ek width/height kısıtlarını reddedebiliyor.
                 await html5QrCode.start(
                     { facingMode: "environment" },
                     config,
@@ -986,8 +1020,11 @@
             } catch (err) {
                 isCameraRunning = false;
                 statusMsg.classList.remove('hidden');
-                errorText.innerHTML = "Kamera açılamadı veya izin verilmedi.<br><span class='text-xs text-slate-400'>Aşağıdaki kutudan manuel barkod ekleyebilirsiniz.</span>";
+                const reason = (err && err.message) ? err.message : String(err || "Bilinmeyen hata");
+                errorText.innerHTML = "Kamera açılamadı. Tarayıcı kamera iznini ve HTTPS bağlantısını kontrol edin.<br><span class='text-xs text-slate-400'></span>";
+                errorText.querySelector('span').textContent = reason;
                 toggleBtn.textContent = "Kamerayı Başlat";
+                console.error("Kamera başlatma hatası:", err);
                 lucide.createIcons();
             }
         }
