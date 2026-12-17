@@ -314,6 +314,10 @@
                 <div>
                     <h2 class="text-lg font-bold text-slate-900">Aktif Reyon Fişleri</h2>
                     <p class="text-xs text-slate-500">Hazırlanan fişleri inceleyebilir veya arşive kaldırabilirsiniz.</p>
+                    <button type="button" onclick="enableReceiptNotifications()" id="btn-enable-notifications"
+                        class="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-2 rounded-lg transition">
+                        <i data-lucide="bell" class="w-4 h-4"></i> Bildirimleri Aç
+                    </button>
                 </div>
                 <!-- Arama Kutusu -->
                 <div class="relative w-full sm:w-64">
@@ -670,6 +674,7 @@
         let lastScannedCode = null;
         let lastScanTime = 0;
         const SCAN_DEBOUNCE_MS = 2000;
+        let receiptsSnapshotInitialized = false;
         let confirmCallback = null;
 
         // --- FIREBASE YAPILANDIRMA ÇÖZÜMLEYİCİ ---
@@ -762,6 +767,53 @@
             }
         }
 
+        // --- AKTİF REYON FİŞİ BİLDİRİMLERİ ---
+        async function enableReceiptNotifications() {
+            const btn = document.getElementById('btn-enable-notifications');
+
+            if (!('Notification' in window)) {
+                showToast("Bu tarayıcı masaüstü/telefon bildirimlerini desteklemiyor.", "error");
+                return;
+            }
+
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission === 'granted') {
+                    if (btn) btn.innerHTML = '<i data-lucide="bell-ring" class="w-4 h-4"></i> Bildirimler Açık';
+                    showToast("Yeni aktif fiş bildirimleri açıldı.", "success");
+                    new Notification("Reyon Fişi", {
+                        body: "Yeni aktif reyon fişleri için bildirimler etkinleştirildi."
+                    });
+                } else {
+                    showToast("Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsiniz.", "error");
+                }
+                lucide.createIcons();
+            } catch (err) {
+                console.error("Bildirim izni hatası:", err);
+                showToast("Bildirimler etkinleştirilemedi.", "error");
+            }
+        }
+
+        function notifyNewActiveReceipt(receipt) {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+            const customer = receipt.customerName || "İsimsiz müşteri";
+            const seller = receipt.seller || "Satıcı belirtilmemiş";
+            try {
+                const notice = new Notification("Yeni Aktif Reyon Fişi", {
+                    body: `Müşteri: ${customer}\nSatıcı: ${seller}`,
+                    tag: `active-receipt-${receipt.id}`
+                });
+                notice.onclick = () => {
+                    window.focus();
+                    switchTab('active');
+                    notice.close();
+                };
+            } catch (err) {
+                console.error("Fiş bildirimi gösterilemedi:", err);
+            }
+        }
+
         function startRealtimeListeners() {
             if (!currentUser) return;
 
@@ -785,6 +837,19 @@
             // Kural 2: orderBy veya bileşik where kullanmadan tüm koleksiyonu çekip JS belleğinde filtrele/sırala
             const receiptsCol = collection(db, 'artifacts', appId, 'public', 'data', 'receipts');
             onSnapshot(receiptsCol, (snapshot) => {
+                // İlk yüklemede eski fişler için bildirim gönderme; yalnızca sonradan eklenenleri bildir.
+                if (receiptsSnapshotInitialized) {
+                    snapshot.docChanges().forEach((change) => {
+                        if (change.type === 'added') {
+                            const newReceipt = { id: change.doc.id, ...change.doc.data() };
+                            if (newReceipt.status === 'active') {
+                                notifyNewActiveReceipt(newReceipt);
+                            }
+                        }
+                    });
+                }
+                receiptsSnapshotInitialized = true;
+
                 const allReceipts = [];
                 snapshot.forEach((docItem) => {
                     allReceipts.push({ id: docItem.id, ...docItem.data() });
